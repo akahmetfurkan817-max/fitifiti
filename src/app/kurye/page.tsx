@@ -23,17 +23,25 @@ import {
   LogOut,
   MapPin,
   Menu,
+  MoreVertical,
   Navigation,
   Package,
+  Palette,
   Phone,
   PieChart,
   Sliders,
+  Sparkles,
   Store,
   Zap,
   X,
 } from "lucide-react";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import {
+  COURIER_THEMES,
+  getCourierTheme,
+  type CourierThemeId,
+} from "@/lib/courierThemes";
 import type { CourierStatus, DatabaseState, Order } from "@/lib/types";
 import { PAYMENT_LABELS, PLATFORM_META, formatTime, formatTRY } from "@/lib/format";
 import {
@@ -143,6 +151,11 @@ export default function FitiFitiCourierApp() {
   const [mainTab, setMainTab] = useState<MainTab>("AKTIF");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [themeId, setThemeId] = useState<CourierThemeId>("royal_purple");
+
+  const theme = useMemo(() => getCourierTheme(themeId), [themeId]);
 
   const [openMenu, setOpenMenu] = useState({
     paketler: true,
@@ -205,7 +218,7 @@ export default function FitiFitiCourierApp() {
     }
   }, [soundEnabled, showToast, selectedCourierId]);
 
-  // Restore courier session from localStorage
+  // Restore courier session & saved theme from localStorage
   useEffect(() => {
     if (typeof window !== "undefined") {
       const savedId = localStorage.getItem("ff_courier_id");
@@ -213,9 +226,22 @@ export default function FitiFitiCourierApp() {
         setSelectedCourierId(savedId);
         setLoggedOut(false);
       }
+      const savedTheme = localStorage.getItem("ff_courier_theme") as CourierThemeId | null;
+      if (savedTheme) {
+        setThemeId(savedTheme);
+      }
     }
     setAuthChecked(true);
   }, []);
+
+  const selectTheme = (id: CourierThemeId) => {
+    setThemeId(id);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("ff_courier_theme", id);
+    }
+    const chosen = getCourierTheme(id);
+    showToast(`Tema güncellendi: ${chosen.name}`);
+  };
 
   // Poll server state every 4s
   useEffect(() => {
@@ -402,12 +428,18 @@ export default function FitiFitiCourierApp() {
     return (
       <div className="min-h-screen bg-slate-200 flex items-center justify-center p-4">
         <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl overflow-hidden border border-slate-200">
-          <div className="bg-[#0D47A1] px-6 py-7 text-center text-white">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F57C00] text-2xl shadow-md mb-3">
+          <div
+            style={{ background: theme.headerGradient }}
+            className="px-6 py-7 text-center text-white"
+          >
+            <div
+              style={{ backgroundColor: theme.accent }}
+              className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-2xl shadow-md mb-3"
+            >
               🛵
             </div>
             <h1 className="text-xl font-extrabold">Fıtı Fıtı Kurye</h1>
-            <p className="text-xs text-blue-200 mt-1">
+            <p className="text-xs text-white/80 mt-1">
               Kurye Mobil Giriş Ekranı
             </p>
           </div>
@@ -482,9 +514,15 @@ export default function FitiFitiCourierApp() {
   return (
     <div className="min-h-screen bg-slate-200 flex justify-center">
       {/* Mobile-First PWA Frame */}
-      <div className="relative flex h-screen w-full max-w-md flex-col overflow-hidden bg-[#F4F7FB] shadow-2xl">
-        {/* TOP NAVY APP BAR */}
-        <header className="shrink-0 bg-[#0D47A1] text-white shadow-md z-20">
+      <div
+        style={{ backgroundColor: theme.pageBg }}
+        className="relative flex h-screen w-full max-w-md flex-col overflow-hidden shadow-2xl transition-colors duration-300"
+      >
+        {/* TOP THEMED APP BAR */}
+        <header
+          style={{ background: theme.headerGradient }}
+          className="shrink-0 text-white shadow-md z-20 transition-all duration-300"
+        >
           <div className="flex h-14 items-center justify-between px-3">
             <div className="flex items-center gap-3">
               {screen === "active" ? (
@@ -509,18 +547,67 @@ export default function FitiFitiCourierApp() {
               </h1>
             </div>
 
-            <button
-              onClick={() => setInfoOpen((v) => !v)}
-              aria-label="Bilgi"
-              className="rounded-full p-1.5 hover:bg-white/10 transition"
-            >
-              <Info className="h-5 w-5" />
-            </button>
+            <div className="relative flex items-center gap-1">
+              <button
+                onClick={() => setThemeModalOpen(true)}
+                aria-label="Tema Değiştir"
+                title="Tema Değiştir"
+                className="rounded-full p-1.5 hover:bg-white/15 transition"
+              >
+                <Palette className="h-5 w-5" />
+              </button>
+              <button
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                aria-label="Diğer Seçenekler"
+                title="Ayarlar ve Tema"
+                className="rounded-full p-1.5 hover:bg-white/15 transition"
+              >
+                <MoreVertical className="h-5 w-5" />
+              </button>
+
+              {moreMenuOpen && (
+                <div className="absolute right-0 top-11 z-50 w-52 rounded-xl bg-white py-1.5 text-slate-800 shadow-2xl border border-slate-200 text-xs">
+                  <button
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setThemeModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between px-3.5 py-2.5 font-bold hover:bg-purple-50 text-left"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Palette className="h-4 w-4 text-purple-600" /> Tema Değiştir
+                    </span>
+                    <span
+                      style={{ backgroundColor: theme.primary }}
+                      className="h-3 w-3 rounded-full ring-2 ring-slate-200"
+                    />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setScreen("permissions");
+                    }}
+                    className="flex w-full items-center gap-2 px-3.5 py-2.5 font-semibold hover:bg-slate-50 text-left"
+                  >
+                    <Sliders className="h-4 w-4 text-slate-500" /> Uygulama İzinleri
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setInfoOpen((v) => !v);
+                    }}
+                    className="flex w-full items-center gap-2 px-3.5 py-2.5 font-semibold hover:bg-slate-50 text-left"
+                  >
+                    <Info className="h-4 w-4 text-slate-500" /> Uygulama Bilgisi
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 3 TABS ONLY ON MAIN SCREEN (Aktif / Tamamlanan / Harita) */}
           {screen === "active" && (
-            <div className="grid grid-cols-3 text-center text-sm font-medium bg-[#0D47A1]">
+            <div className="grid grid-cols-3 text-center text-sm font-medium bg-black/10">
               {(
                 [
                   { id: "AKTIF", label: `Aktif${myActiveOrders.length ? ` (${myActiveOrders.length})` : ""}` },
@@ -900,8 +987,11 @@ export default function FitiFitiCourierApp() {
         {drawerOpen && (
           <div className="absolute inset-0 z-50 flex">
             <div className="flex h-full w-[82%] max-w-[320px] flex-col bg-white shadow-2xl overflow-hidden">
-              {/* BLUE HEADER */}
-              <div className="bg-[#0D47A1] px-4 pt-6 pb-4 text-white space-y-3">
+              {/* THEMED DRAWER HEADER */}
+              <div
+                style={{ background: theme.headerGradient }}
+                className="px-4 pt-6 pb-4 text-white space-y-3"
+              >
                 <div className="flex items-start justify-between">
                   <div className="space-y-0.5 text-sm">
                     <div>
@@ -1134,6 +1224,28 @@ export default function FitiFitiCourierApp() {
                   <Zap className="h-5 w-5" /> Acil Taleplerim
                 </button>
 
+                {/* TEMA & GÖRÜNÜM */}
+                <button
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setThemeModalOpen(true);
+                  }}
+                  className="flex w-full items-center justify-between px-4 py-3.5 font-semibold text-[#0D47A1] hover:bg-purple-50"
+                >
+                  <span className="flex items-center gap-3">
+                    <Palette className="h-5 w-5 text-purple-600" /> Tema & Görünüm
+                  </span>
+                  <span className="flex items-center gap-1">
+                    {theme.swatch.map((hex) => (
+                      <span
+                        key={hex}
+                        style={{ backgroundColor: hex }}
+                        className="h-3 w-3 rounded-full border border-white shadow-xs"
+                      />
+                    ))}
+                  </span>
+                </button>
+
                 {/* UYGULAMA İZİNLERİ */}
                 <button
                   onClick={() => navigateTo("permissions")}
@@ -1162,6 +1274,102 @@ export default function FitiFitiCourierApp() {
               onClick={() => setDrawerOpen(false)}
               className="flex-1 bg-slate-900/50 backdrop-blur-[1px]"
             />
+          </div>
+        )}
+
+        {/* PREMIUM THEME PICKER BOTTOM SHEET */}
+        {themeModalOpen && (
+          <div className="absolute inset-0 z-50 flex items-end bg-slate-900/55 backdrop-blur-[2px]">
+            <div className="w-full rounded-t-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div
+                    style={{ background: theme.headerGradient }}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900">
+                      Premium Tema Seçimi
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Gözüne ve sürüş saatine en uygun görünümü seç
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setThemeModalOpen(false)}
+                  className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {COURIER_THEMES.map((t) => {
+                  const selected = t.id === theme.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => selectTheme(t.id)}
+                      className={`flex w-full items-center justify-between rounded-2xl border-2 p-3 text-left transition ${
+                        selected
+                          ? "border-purple-600 bg-purple-50/60 shadow-sm"
+                          : "border-slate-200 bg-white hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          style={{ background: t.headerGradient }}
+                          className="relative h-12 w-12 shrink-0 rounded-xl shadow-md overflow-hidden flex items-end justify-end p-1.5"
+                        >
+                          <span
+                            style={{ backgroundColor: t.accent }}
+                            className="h-3.5 w-3.5 rounded-full border-2 border-white shadow"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-extrabold text-xs text-slate-900 truncate">
+                              {t.name}
+                            </span>
+                            {t.badge && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-extrabold text-amber-800">
+                                {t.badge}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {t.subtitle}
+                          </div>
+                          <div className="flex items-center gap-1 mt-1.5">
+                            {t.swatch.map((hex) => (
+                              <span
+                                key={hex}
+                                style={{ backgroundColor: hex }}
+                                className="h-2.5 w-6 rounded-full"
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      {selected && (
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-purple-600 ml-2" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                onClick={() => setThemeModalOpen(false)}
+                style={{ background: theme.headerGradient }}
+                className="w-full rounded-xl py-3 text-xs font-extrabold text-white shadow-md"
+              >
+                Seçili Temayla Devam Et
+              </button>
+            </div>
           </div>
         )}
       </div>
