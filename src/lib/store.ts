@@ -703,6 +703,15 @@ export function updateCourier(
   return courier;
 }
 
+export function deleteCourier(id: string): boolean {
+  const state = ensureStore();
+  const prevLen = state.couriers.length;
+  state.couriers = state.couriers.filter((c) => c.id !== id);
+  if (state.couriers.length === prevLen) return false;
+  saveStore(state);
+  return true;
+}
+
 export function createBranch(input: {
   name: string;
   brand: string;
@@ -729,6 +738,15 @@ export function createBranch(input: {
   state.branches.push(branch);
   saveStore(state);
   return branch;
+}
+
+export function deleteBranch(id: string): boolean {
+  const state = ensureStore();
+  const prevLen = state.branches.length;
+  state.branches = state.branches.filter((b) => b.id !== id);
+  if (state.branches.length === prevLen) return false;
+  saveStore(state);
+  return true;
 }
 
 export function createCourierRequest(input: {

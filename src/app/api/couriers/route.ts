@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createCourier, getState, updateCourier } from "@/lib/store";
+import { createCourier, deleteCourier, getState, updateCourier } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,25 @@ export async function PATCH(req: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { error: "Kurye güncellenemedi", detail: String(error) },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const body = await req.json();
+    if (!body.id) {
+      return NextResponse.json({ error: "Kurye ID gerekli" }, { status: 400 });
+    }
+    const ok = deleteCourier(body.id);
+    if (!ok) {
+      return NextResponse.json({ error: "Kurye bulunamadı" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json(
+      { error: "Kurye silinemedi", detail: String(error) },
       { status: 400 }
     );
   }

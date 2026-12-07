@@ -7,6 +7,7 @@ import {
   Plus,
   Send,
   Store,
+  Trash2,
   Truck,
   Wallet,
   Webhook,
@@ -76,6 +77,16 @@ export function CouriersView({ state, onRefresh }: ManagementProps) {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, username: newUser, password: newPass }),
+    });
+    onRefresh();
+  };
+
+  const handleDeleteCourier = async (id: string, name: string) => {
+    if (!window.confirm(`${name} adlı kuryeyi silmek istiyor musunuz?`)) return;
+    await fetch("/api/couriers", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
     });
     onRefresh();
   };
@@ -162,6 +173,7 @@ export function CouriersView({ state, onRefresh }: ManagementProps) {
               <th className="px-4 py-3">Durum</th>
               <th className="px-4 py-3">Bugün Teslim</th>
               <th className="px-4 py-3">Hakediş</th>
+              <th className="px-4 py-3 text-right">İşlem</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -205,6 +217,15 @@ export function CouriersView({ state, onRefresh }: ManagementProps) {
                 <td className="px-4 py-3 font-bold text-green-700">
                   {formatTRY(c.deliveredToday * c.earningsPerOrder)}
                 </td>
+                <td className="px-4 py-3 text-right">
+                  <button
+                    onClick={() => handleDeleteCourier(c.id, c.name)}
+                    title="Kuryeyi Sil"
+                    className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Sil
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -240,6 +261,16 @@ export function BranchesView({ state, onRefresh }: ManagementProps) {
     setName("");
     setAddress("");
     setPhone("");
+    onRefresh();
+  };
+
+  const handleDeleteBranch = async (id: string, name: string) => {
+    if (!window.confirm(`${name} şubesini silmek istiyor musunuz?`)) return;
+    await fetch("/api/branches", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
     onRefresh();
   };
 
@@ -313,9 +344,18 @@ export function BranchesView({ state, onRefresh }: ManagementProps) {
             <p className="text-xs text-slate-500">{b.address}</p>
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
               <span className="text-slate-500">{b.phone}</span>
-              <span className="font-bold text-green-700">
-                Paket: {formatTRY(b.feePerDelivery)}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-green-700">
+                  Paket: {formatTRY(b.feePerDelivery)}
+                </span>
+                <button
+                  onClick={() => handleDeleteBranch(b.id, b.name)}
+                  title="Şubeyi Sil"
+                  className="rounded border border-red-200 bg-red-50 p-1 text-red-600 hover:bg-red-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         ))}
