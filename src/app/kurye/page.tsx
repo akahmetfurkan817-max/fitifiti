@@ -156,6 +156,7 @@ export default function FitiFitiCourierApp() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const prevPoolCountRef = useRef<number | null>(null);
+  const prevMyActiveCountRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -169,6 +170,7 @@ export default function FitiFitiCourierApp() {
       const data: DatabaseState = await res.json();
       const poolCount = data.orders.filter((o) => o.status === "PENDING").length;
       if (
+        data.dispatchMode === "POOL" &&
         prevPoolCountRef.current !== null &&
         poolCount > prevPoolCountRef.current &&
         soundEnabled
@@ -177,12 +179,31 @@ export default function FitiFitiCourierApp() {
         showToast("Paket Havuzuna yeni sipariş düştü!");
       }
       prevPoolCountRef.current = poolCount;
+
+      const activeCourierId = selectedCourierId || data.couriers[0]?.id || "";
+      const myActiveNow = data.orders.filter(
+        (o) =>
+          o.courierId === activeCourierId &&
+          (o.status === "ASSIGNED" ||
+            o.status === "PICKED_UP" ||
+            o.status === "DELAYED")
+      ).length;
+      if (
+        prevMyActiveCountRef.current !== null &&
+        myActiveNow > prevMyActiveCountRef.current &&
+        soundEnabled
+      ) {
+        playPoolAlertSound();
+        showToast("Size yeni bir paket atandı! 40 dk geri sayım başladı.");
+      }
+      prevMyActiveCountRef.current = myActiveNow;
+
       setState(data);
       setSelectedCourierId((prev) => prev || data.couriers[0]?.id || "");
     } catch {
       // ignore
     }
-  }, [soundEnabled, showToast]);
+  }, [soundEnabled, showToast, selectedCourierId]);
 
   // Restore courier session from localStorage
   useEffect(() => {
@@ -626,6 +647,11 @@ export default function FitiFitiCourierApp() {
                           Not: {o.note}
                         </div>
                       )}
+                      {o.dispatchReason && (
+                        <div className="pt-1 text-[10px] font-bold text-emerald-700">
+                          ⚡ {o.dispatchReason}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between rounded-xl bg-blue-50/70 px-3 py-2 text-xs">
@@ -719,70 +745,105 @@ export default function FitiFitiCourierApp() {
         {/* PAKET HAVUZU */}
         {screen === "pool" && (
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase">
-                Bekleyen Paketler ({poolOrders.length})
-              </span>
-              <button
-                onClick={handleSimulatePoolOrder}
-                className="flex items-center gap-1 rounded-lg bg-[#F57C00] px-3 py-1.5 text-xs font-bold text-white shadow-xs"
-              >
-                <Zap className="h-3.5 w-3.5" /> Test Paketi Düşür
-              </button>
-            </div>
-
-            {poolOrders.length === 0 ? (
-              <div className="py-24 text-center text-sm text-slate-500">
-                Havuzda bekleyen yeni paket yok.
+            {state.dispatchMode !== "POOL" ? (
+              <div className="rounded-2xl bg-white p-6 border border-slate-200 shadow-sm text-center space-y-3 mt-8">
+                <div
+                  className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full text-2xl ${
+                    state.dispatchMode === "ADMIN_ONLY"
+                      ? "bg-blue-50 text-[#0D47A1]"
+                      : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {state.dispatchMode === "ADMIN_ONLY" ? "🛡️" : "⚡"}
+                </div>
+                <div className="font-extrabold text-sm text-slate-800">
+                  {state.dispatchMode === "ADMIN_ONLY"
+                    ? "Yönetici Atamalı Mod Aktif"
+                    : "Akıllı Otomatik Dağıtım Aktif"}
+                </div>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  {state.dispatchMode === "ADMIN_ONLY"
+                    ? "Paket havuzundan manuel seçim kapalıdır. Gelen siparişler yönetici tarafından kontrol edilip doğrudan Aktif Paketlerinize atanır."
+                    : "Sistem; dükkana yakınlığınıza, müsaitliğinize ve bölgenize göre en uygun paketi otomatik olarak Aktif Paketlerinize atar."}
+                </p>
+                <button
+                  onClick={() => {
+                    setScreen("active");
+                    setMainTab("AKTIF");
+                  }}
+                  className="rounded-xl bg-[#0D47A1] px-5 py-2.5 text-xs font-bold text-white"
+                >
+                  Aktif Paketlerime Dön
+                </button>
               </div>
             ) : (
-              poolOrders.map((o) => {
-                const meta = PLATFORM_META[o.platform];
-                return (
-                  <div
-                    key={o.id}
-                    className="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm space-y-3"
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500 uppercase">
+                    Bekleyen Paketler ({poolOrders.length})
+                  </span>
+                  <button
+                    onClick={handleSimulatePoolOrder}
+                    className="flex items-center gap-1 rounded-lg bg-[#F57C00] px-3 py-1.5 text-xs font-bold text-white shadow-xs"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`flex h-9 w-9 items-center justify-center rounded-xl font-extrabold text-sm ${meta.bg} ${meta.text}`}
-                        >
-                          {meta.short}
-                        </span>
-                        <div>
-                          <div className="font-extrabold text-sm text-slate-800">
-                            {o.branchName}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {o.externalId} • {o.distanceKm} km • {formatTime(o.createdAt)}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-extrabold text-sm text-[#0D47A1]">
-                          {formatTRY(o.amount)}
-                        </div>
-                        <div className="text-[10px] font-bold text-slate-500">
-                          {PAYMENT_LABELS[o.paymentMethod]}
-                        </div>
-                      </div>
-                    </div>
+                    <Zap className="h-3.5 w-3.5" /> Test Paketi Düşür
+                  </button>
+                </div>
 
-                    <div className="rounded-xl bg-slate-50 p-2.5 text-xs text-slate-600">
-                      <span className="font-bold text-slate-800">{o.customerName}: </span>
-                      {o.address}
-                    </div>
-
-                    <button
-                      onClick={() => handleAcceptOrder(o)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F57C00] py-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#E65100] active:scale-[0.99] transition"
-                    >
-                      <Package className="h-4 w-4" /> Paketi Kabul Et (40 dk Başlat)
-                    </button>
+                {poolOrders.length === 0 ? (
+                  <div className="py-24 text-center text-sm text-slate-500">
+                    Havuzda bekleyen yeni paket yok.
                   </div>
-                );
-              })
+                ) : (
+                  poolOrders.map((o) => {
+                    const meta = PLATFORM_META[o.platform];
+                    return (
+                      <div
+                        key={o.id}
+                        className="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`flex h-9 w-9 items-center justify-center rounded-xl font-extrabold text-sm ${meta.bg} ${meta.text}`}
+                            >
+                              {meta.short}
+                            </span>
+                            <div>
+                              <div className="font-extrabold text-sm text-slate-800">
+                                {o.branchName}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {o.externalId} • {o.distanceKm} km • {formatTime(o.createdAt)}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-extrabold text-sm text-[#0D47A1]">
+                              {formatTRY(o.amount)}
+                            </div>
+                            <div className="text-[10px] font-bold text-slate-500">
+                              {PAYMENT_LABELS[o.paymentMethod]}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-slate-50 p-2.5 text-xs text-slate-600">
+                          <span className="font-bold text-slate-800">{o.customerName}: </span>
+                          {o.address}
+                        </div>
+
+                        <button
+                          onClick={() => handleAcceptOrder(o)}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F57C00] py-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#E65100] active:scale-[0.99] transition"
+                        >
+                          <Package className="h-4 w-4" /> Paketi Kabul Et (40 dk Başlat)
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </>
             )}
           </div>
         )}

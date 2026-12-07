@@ -25,6 +25,14 @@ export type PaymentMethod =
 
 export type CourierStatus = "ONLINE" | "ON_DELIVERY" | "ON_BREAK" | "OFFLINE";
 
+export type DispatchMode = "ADMIN_ONLY" | "POOL" | "AUTO";
+
+export interface AutoDispatchConfig {
+  maxActivePerCourier: number;
+  preferSameRegion: boolean;
+  maxDistanceKm: number;
+}
+
 export type RequestType = "BREAK" | "EMERGENCY" | "CANCEL";
 export type EmergencyCategory = "ACCIDENT" | "BREAKDOWN" | "RESTAURANT" | "CUSTOMER" | "OTHER";
 export type RequestStatus = "OPEN" | "APPROVED" | "REJECTED";
@@ -87,6 +95,7 @@ export interface Order {
   deliveredAt?: string | null;
   deliveredLat?: number | null;
   deliveredLng?: number | null;
+  dispatchReason?: string | null;
 }
 
 export interface CourierRequest {
@@ -136,6 +145,8 @@ export interface IntegrationConfig {
 export interface DatabaseState {
   companyName: string;
   jetonBalance: number;
+  dispatchMode: DispatchMode;
+  autoDispatchConfig: AutoDispatchConfig;
   branches: Branch[];
   couriers: Courier[];
   orders: Order[];

@@ -33,6 +33,7 @@ import type {
   Courier,
   CourierRequest,
   DatabaseState,
+  DispatchMode,
   Order,
   PlatformType,
   RequestType,
@@ -96,6 +97,7 @@ export default function DispatchDashboard() {
   const [showManualModal, setShowManualModal] = useState(false);
   const [requestModalType, setRequestModalType] = useState<RequestType | null>(null);
   const [focusTarget, setFocusTarget] = useState<{ lat: number; lng: number; id?: string } | null>(null);
+  const [dispatchToast, setDispatchToast] = useState("");
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     ONLINE: true,
@@ -206,6 +208,28 @@ export default function DispatchDashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ addJetons: 100 }),
     });
+    fetchState();
+  };
+
+  const handleDispatchModeChange = async (mode: DispatchMode) => {
+    const res = await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dispatchMode: mode }),
+    });
+    const data = await res.json();
+    const label =
+      mode === "ADMIN_ONLY"
+        ? "Yönetici Atamalı Mod aktif"
+        : mode === "POOL"
+        ? "Paket Havuzu Modu aktif (Kuryeler havuzdan seçer)"
+        : `Akıllı Otomatik Dağıtım aktif${
+            data.assignedCount > 0
+              ? ` • ${data.assignedCount} bekleyen sipariş en uygun kuryelere atandı!`
+              : ""
+          }`;
+    setDispatchToast(label);
+    setTimeout(() => setDispatchToast(""), 4000);
     fetchState();
   };
 
@@ -385,6 +409,29 @@ export default function DispatchDashboard() {
           >
             <Plus className="h-3.5 w-3.5" /> Manuel Sipariş
           </button>
+
+          {/* 3-MODE DISPATCH SWITCHER */}
+          <div className="hidden xl:flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+            {(
+              [
+                { id: "ADMIN_ONLY", label: "Yönetici Atamalı", active: "bg-[#0D47A1] text-white shadow-xs" },
+                { id: "POOL", label: "Paket Havuzu", active: "bg-[#F57C00] text-white shadow-xs" },
+                { id: "AUTO", label: "Otomatik (AI)", active: "bg-emerald-600 text-white shadow-xs" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                onClick={() => handleDispatchModeChange(m.id)}
+                className={`rounded-md px-2.5 py-1 transition ${
+                  state.dispatchMode === m.id
+                    ? m.active
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -432,6 +479,11 @@ export default function DispatchDashboard() {
       </header>
 
       {/* BODY */}
+      {dispatchToast && (
+        <div className="bg-emerald-600 px-4 py-1.5 text-center text-xs font-bold text-white shadow">
+          {dispatchToast}
+        </div>
+      )}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* LEFT NAVY SIDEBAR */}
         <aside className="flex w-14 shrink-0 flex-col items-center justify-between bg-brand-navy py-3 text-white shadow-md z-10">
@@ -814,6 +866,11 @@ export default function DispatchDashboard() {
                                 <div className="truncate text-[11px] text-slate-600">
                                   {o.address}
                                 </div>
+                                {o.dispatchReason && (
+                                  <div className="mt-0.5 inline-block rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                    ⚡ {o.dispatchReason}
+                                  </div>
+                                )}
                               </td>
 
                               <td className="px-3 py-2.5 font-semibold text-slate-700 whitespace-nowrap">

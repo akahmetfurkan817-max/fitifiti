@@ -1,11 +1,13 @@
 import fs from "fs";
 import path from "path";
 import type {
+  AutoDispatchConfig,
   Branch,
   Courier,
   CourierRequest,
   CourierStatus,
   DatabaseState,
+  DispatchMode,
   EmergencyCategory,
   IntegrationConfig,
   InvoiceRecord,
@@ -413,6 +415,12 @@ function createSeedData(): DatabaseState {
   return {
     companyName: "Fıtı Fıtı Kurye",
     jetonBalance: 450,
+    dispatchMode: "ADMIN_ONLY",
+    autoDispatchConfig: {
+      maxActivePerCourier: 3,
+      preferSameRegion: true,
+      maxDistanceKm: 10,
+    },
     branches,
     couriers,
     orders,
@@ -440,6 +448,8 @@ function ensureStore(): DatabaseState {
     const merged: DatabaseState = {
       companyName: "Fıtı Fıtı Kurye",
       jetonBalance: parsed.jetonBalance ?? seed.jetonBalance,
+      dispatchMode: parsed.dispatchMode ?? "ADMIN_ONLY",
+      autoDispatchConfig: parsed.autoDispatchConfig ?? seed.autoDispatchConfig,
       branches: parsed.branches?.length ? parsed.branches : seed.branches,
       couriers: parsed.couriers?.length ? parsed.couriers : seed.couriers,
       orders: parsed.orders ?? seed.orders,
@@ -554,8 +564,120 @@ export function createOrder(input: {
   if (state.jetonBalance > 0) {
     state.jetonBalance -= 1;
   }
+
+  // Akıllı Otomatik Dağıtım modu aktifse yeni siparişi en uygun kuryeye anında ata
+  if (state.dispatchMode === "AUTO" && order.status === "PENDING") {
+    autoAssignOrderInState(state, order);
+  }
+
+  recomputeDerivedState(state);
   saveStore(state);
   return order;
+}
+
+function autoAssignOrderInState(state: DatabaseState, order: Order): boolean {
+  const cfg = state.autoDispatchConfig || {
+    maxActivePerCourier: 3,
+    preferSameRegion: true,
+    maxDistanceKm: 10,
+  };
+  const branch =
+    state.branches.find((b) => b.id === order.branchId) || state.branches[0];
+
+  const eligible = state.couriers.filter(
+    (c) =>
+      (c.status === "ONLINE" || c.status === "ON_DELIVERY") &&
+      c.activeOrderCount < cfg.maxActivePerCourier
+  );
+  if (eligible.length === 0) return false;
+
+  let bestCourier: Courier | null = null;
+  let bestScore = -Infinity;
+  let bestDist = 0;
+
+  for (const c of eligible) {
+    const distToShop = calcDistanceKm(c.lat, c.lng, branch.lat, branch.lng);
+    if (distToShop > cfg.maxDistanceKm) continue;
+
+    // 1. Dükkana yakınlık (%45 - max 45 puan)
+    const distanceScore = Math.max(0, 45 - distToShop * 6);
+    // 2. Müsaitlik & paket yükü (%30 - boş kurye 30 puan, her aktif paket -10)
+    const loadScore =
+      c.status === "ONLINE" && c.activeOrderCount === 0
+        ? 30
+        : Math.max(0, 22 - c.activeOrderCount * 10);
+    // 3. Aynı bölge önceliği (%15)
+    const regionScore =
+      cfg.preferSameRegion && c.region === branch.region ? 15 : 0;
+    // 4. Adil günlük dağılım (%10)
+    const fairnessScore = Math.max(0, 10 - c.deliveredToday * 0.4);
+
+    const total = distanceScore + loadScore + regionScore + fairnessScore;
+    if (total > bestScore) {
+      bestScore = total;
+      bestCourier = c;
+      bestDist = distToShop;
+    }
+  }
+
+  if (!bestCourier) return false;
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  order.courierId = bestCourier.id;
+  order.courierName = bestCourier.name;
+  order.status = "ASSIGNED";
+  order.assignedAt = now;
+  order.acceptedAt = now;
+  order.deadlineAt = new Date(nowMs + 40 * 60_000).toISOString();
+  order.dispatchReason = `Otomatik Atandı • Dükkana ${bestDist} km • ${
+    bestCourier.activeOrderCount === 0 ? "Müsait" : `${bestCourier.activeOrderCount} paket`
+  } • Skor ${Math.round(bestScore)}/100`;
+
+  bestCourier.activeOrderCount += 1;
+  if (bestCourier.status === "ONLINE") bestCourier.status = "ON_DELIVERY";
+  return true;
+}
+
+export function updateDispatchSettings(patch: {
+  dispatchMode?: DispatchMode;
+  autoDispatchConfig?: Partial<AutoDispatchConfig>;
+  runAutoNow?: boolean;
+}): {
+  dispatchMode: DispatchMode;
+  autoDispatchConfig: AutoDispatchConfig;
+  assignedCount: number;
+} {
+  const state = ensureStore();
+  recomputeDerivedState(state);
+
+  if (patch.dispatchMode) {
+    state.dispatchMode = patch.dispatchMode;
+  }
+  if (patch.autoDispatchConfig) {
+    state.autoDispatchConfig = {
+      ...state.autoDispatchConfig,
+      ...patch.autoDispatchConfig,
+    };
+  }
+
+  let assignedCount = 0;
+  if (patch.runAutoNow || patch.dispatchMode === "AUTO") {
+    const pending = state.orders.filter((o) => o.status === "PENDING");
+    for (const order of pending) {
+      if (autoAssignOrderInState(state, order)) {
+        assignedCount += 1;
+      }
+    }
+  }
+
+  recomputeDerivedState(state);
+  saveStore(state);
+  return {
+    dispatchMode: state.dispatchMode,
+    autoDispatchConfig: state.autoDispatchConfig,
+    assignedCount,
+  };
 }
 
 export function updateOrder(

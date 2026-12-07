@@ -13,10 +13,12 @@ import {
   Webhook,
 } from "lucide-react";
 import type {
+  AutoDispatchConfig,
   Branch,
   Courier,
   CourierStatus,
   DatabaseState,
+  DispatchMode,
   IntegrationConfig,
 } from "@/lib/types";
 import { formatTRY } from "@/lib/format";
@@ -451,9 +453,44 @@ export function ReportsView({ state }: ManagementProps) {
 
 export function IntegrationsView({ state, onRefresh }: ManagementProps) {
   const [items, setItems] = useState<IntegrationConfig[]>(state.integrations);
+  const [dispatchMode, setDispatchMode] = useState<DispatchMode>(state.dispatchMode || "ADMIN_ONLY");
+  const [autoCfg, setAutoCfg] = useState<AutoDispatchConfig>(
+    state.autoDispatchConfig || {
+      maxActivePerCourier: 3,
+      preferSameRegion: true,
+      maxDistanceKm: 10,
+    }
+  );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const saveDispatchSettings = async (runAutoNow = false, overrideMode?: DispatchMode) => {
+    const modeToSave = overrideMode || dispatchMode;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dispatchMode: modeToSave,
+          autoDispatchConfig: autoCfg,
+          runAutoNow,
+        }),
+      });
+      const data = await res.json();
+      setDispatchMode(modeToSave);
+      setSavedMsg(
+        data.assignedCount > 0
+          ? `Dağıtım modu kaydedildi ve ${data.assignedCount} bekleyen sipariş en uygun kuryelere otomatik atandı!`
+          : "Dağıtım modu ve otomatik kurallar kaydedildi!"
+      );
+      setTimeout(() => setSavedMsg(""), 3500);
+      onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "https://fitifitikurye.com";
@@ -539,6 +576,126 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
           {savedMsg}
         </div>
       )}
+
+      {/* 3-MODE DISPATCH ENGINE SETTINGS CARD */}
+      <div className="rounded-xl bg-white p-5 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-[#0D47A1]">
+              Sipariş Dağıtım Modu (3 Seçenekli Akıllı Motor)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Gelen siparişlerin kuryelere nasıl dağıtılacağını tek tıkla belirleyin.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => saveDispatchSettings(true)}
+            disabled={saving}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+          >
+            ⚡ Kuralları Kaydet & Bekleyenleri Akıllı Dağıt
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {(
+            [
+              {
+                id: "ADMIN_ONLY",
+                title: "1. Yönetici Atamalı",
+                desc: "Gelen siparişler sadece yönetici ekranına düşer. Kuryeler havuzdan çekemez; yönetici kontrol edip manuel atar.",
+                activeBorder: "border-[#0D47A1] bg-blue-50/70",
+              },
+              {
+                id: "POOL",
+                title: "2. Paket Havuzu",
+                desc: "Siparişler Paket Havuzu'na düşer, kuryelere sesli bildirim gider ve uygun kurye paketi kendi kabul eder.",
+                activeBorder: "border-[#F57C00] bg-orange-50/70",
+              },
+              {
+                id: "AUTO",
+                title: "3. Akıllı Otomatik Dağıtım",
+                desc: "Sistem dükkana yakınlık (%45), kurye müsaitliği (%30), bölge eşleşmesi (%15) ve adil dağılım (%10) skoruna göre anında otomatik atar.",
+                activeBorder: "border-emerald-600 bg-emerald-50/70",
+              },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => saveDispatchSettings(opt.id === "AUTO", opt.id)}
+              className={`rounded-xl border-2 p-3.5 text-left transition ${
+                dispatchMode === opt.id
+                  ? opt.activeBorder
+                  : "border-slate-200 bg-white hover:bg-slate-50"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-xs text-slate-800">{opt.title}</span>
+                {dispatchMode === opt.id && (
+                  <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                    Aktif
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-600 leading-relaxed">
+                {opt.desc}
+              </p>
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              Kurye Başı Maks. Aktif Paket
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={autoCfg.maxActivePerCourier}
+              onChange={(e) =>
+                setAutoCfg((c) => ({
+                  ...c,
+                  maxActivePerCourier: Number(e.target.value) || 3,
+                }))
+              }
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              Dükkana Maks. Uzaklık (km)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={autoCfg.maxDistanceKm}
+              onChange={(e) =>
+                setAutoCfg((c) => ({
+                  ...c,
+                  maxDistanceKm: Number(e.target.value) || 10,
+                }))
+              }
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5"
+            />
+          </div>
+          <label className="flex items-center gap-2 pt-5 font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoCfg.preferSameRegion}
+              onChange={(e) =>
+                setAutoCfg((c) => ({ ...c, preferSameRegion: e.target.checked }))
+              }
+              className="h-4 w-4 accent-emerald-600"
+            />
+            Aynı Bölgedeki Kuryeye Öncelik Ver
+          </label>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {items.map((cfg, idx) => (
