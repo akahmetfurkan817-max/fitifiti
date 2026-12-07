@@ -1,5 +1,7 @@
 import fs from "fs";
 import path from "path";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db, isFirebaseConfigured } from "./firebase";
 import type {
   AutoDispatchConfig,
   Branch,
@@ -23,6 +25,9 @@ const DATA_DIR = process.env.VERCEL
   ? path.join("/tmp", "fitifiti-data")
   : path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "db.json");
+
+const FS_COLLECTION = "fitifiti_app";
+const FS_DOC = "main_state";
 
 export function calcDistanceKm(
   lat1: number,
@@ -229,81 +234,6 @@ function createSeedData(): DatabaseState {
       status: "PENDING",
       createdAt: minsAgo(1),
     },
-    {
-      id: "ord_1004",
-      externalId: "#MG-310442",
-      platform: "MIGROS",
-      branchId: "br_komagene_1",
-      branchName: "Komagene Merkez",
-      customerName: "Selin Yıldız",
-      customerPhone: "0531 405 90 12",
-      address: "Gölevi Mah. Devlet Sahil Yolu No:142, Ünye",
-      lat: 41.1162,
-      lng: 37.3025,
-      distanceKm: 2.3,
-      amount: 270,
-      paymentMethod: "ONLINE_MEAL",
-      status: "PICKED_UP",
-      courierId: "cur_abdullah",
-      courierName: "Abdullah Akçay",
-      createdAt: minsAgo(18),
-      assignedAt: minsAgo(15),
-      acceptedAt: minsAgo(15),
-      deadlineAt: new Date(now + 25 * 60_000).toISOString(),
-      pickedUpAt: minsAgo(10),
-    },
-    {
-      id: "ord_1005",
-      externalId: "#6622410-12",
-      platform: "YEMEKSEPETI",
-      branchId: "br_komagene_1",
-      branchName: "Komagene Merkez",
-      customerName: "Ahmet Şahin",
-      customerPhone: "0532 900 12 12",
-      address: "Burunucu Mah. Sahil Cad. No:5, Ünye",
-      lat: 41.1312,
-      lng: 37.2895,
-      distanceKm: 1.1,
-      amount: 195,
-      paymentMethod: "CASH",
-      status: "DELIVERED",
-      courierId: "cur_isa",
-      courierName: "İsa Kurye",
-      createdAt: minsAgo(90),
-      assignedAt: minsAgo(88),
-      acceptedAt: minsAgo(88),
-      deadlineAt: minsAgo(48),
-      pickedUpAt: minsAgo(82),
-      deliveredAt: minsAgo(64),
-      deliveredLat: 41.1312,
-      deliveredLng: 37.2895,
-    },
-    {
-      id: "ord_1006",
-      externalId: "#TY-550801",
-      platform: "TRENDYOL",
-      branchId: "br_komagene_2",
-      branchName: "Komagene Sahil",
-      customerName: "Melis Aydın",
-      customerPhone: "0544 321 67 89",
-      address: "Fevzi Çakmak Mah. Okul Sok. No:11, Ünye",
-      lat: 41.1249,
-      lng: 37.2958,
-      distanceKm: 1.9,
-      amount: 340,
-      paymentMethod: "CARD",
-      status: "DELIVERED",
-      courierId: "cur_isa",
-      courierName: "İsa Kurye",
-      createdAt: minsAgo(58),
-      assignedAt: minsAgo(55),
-      acceptedAt: minsAgo(55),
-      deadlineAt: minsAgo(15),
-      pickedUpAt: minsAgo(50),
-      deliveredAt: minsAgo(32),
-      deliveredLat: 41.1249,
-      deliveredLng: 37.2958,
-    },
   ];
 
   const requests: CourierRequest[] = [];
@@ -334,15 +264,6 @@ function createSeedData(): DatabaseState {
       endTime: "19:00",
       region: "ÜNYE 1",
       capacity: 4,
-      bookedCourierIds: [],
-    },
-    {
-      id: "sh_4",
-      date: addDays(1),
-      startTime: "19:00",
-      endTime: "02:00",
-      region: "ÜNYE 2",
-      capacity: 3,
       bookedCourierIds: [],
     },
   ];
@@ -431,7 +352,46 @@ function createSeedData(): DatabaseState {
   };
 }
 
-function ensureStore(): DatabaseState {
+function mergeWithSeed(parsed: Partial<DatabaseState>): DatabaseState {
+  const seed = createSeedData();
+  return {
+    companyName: "Fıtı Fıtı Kurye",
+    jetonBalance: parsed.jetonBalance ?? seed.jetonBalance,
+    dispatchMode: parsed.dispatchMode ?? "ADMIN_ONLY",
+    autoDispatchConfig: parsed.autoDispatchConfig ?? seed.autoDispatchConfig,
+    branches: parsed.branches?.length ? parsed.branches : seed.branches,
+    couriers: parsed.couriers?.length ? parsed.couriers : seed.couriers,
+    orders: parsed.orders ?? seed.orders,
+    requests: parsed.requests ?? [],
+    shifts: parsed.shifts ?? seed.shifts,
+    invoices: parsed.invoices ?? [],
+    integrations: parsed.integrations?.length
+      ? parsed.integrations
+      : seed.integrations,
+  };
+}
+
+function stripUndefined<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj)) as T;
+}
+
+async function ensureStore(): Promise<DatabaseState> {
+  // 1. Try Firebase Firestore first (so ALL Vercel instances & phones share 1 live DB!)
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDoc(doc(db, FS_COLLECTION, FS_DOC));
+      if (snap.exists()) {
+        return mergeWithSeed(snap.data() as Partial<DatabaseState>);
+      }
+      const seed = createSeedData();
+      await setDoc(doc(db, FS_COLLECTION, FS_DOC), stripUndefined(seed));
+      return seed;
+    } catch {
+      // Fallback to local file if Firestore rules aren't open yet
+    }
+  }
+
+  // 2. Local JSON file fallback
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -442,25 +402,7 @@ function ensureStore(): DatabaseState {
   }
   try {
     const raw = fs.readFileSync(DB_PATH, "utf-8");
-    const parsed = JSON.parse(raw) as Partial<DatabaseState>;
-    const seed = createSeedData();
-    // Migrate older db.json seamlessly
-    const merged: DatabaseState = {
-      companyName: "Fıtı Fıtı Kurye",
-      jetonBalance: parsed.jetonBalance ?? seed.jetonBalance,
-      dispatchMode: parsed.dispatchMode ?? "ADMIN_ONLY",
-      autoDispatchConfig: parsed.autoDispatchConfig ?? seed.autoDispatchConfig,
-      branches: parsed.branches?.length ? parsed.branches : seed.branches,
-      couriers: parsed.couriers?.length ? parsed.couriers : seed.couriers,
-      orders: parsed.orders ?? seed.orders,
-      requests: parsed.requests ?? [],
-      shifts: parsed.shifts ?? seed.shifts,
-      invoices: parsed.invoices ?? [],
-      integrations: parsed.integrations?.length
-        ? parsed.integrations
-        : seed.integrations,
-    };
-    return merged;
+    return mergeWithSeed(JSON.parse(raw) as Partial<DatabaseState>);
   } catch {
     const seed = createSeedData();
     fs.writeFileSync(DB_PATH, JSON.stringify(seed, null, 2), "utf-8");
@@ -468,16 +410,27 @@ function ensureStore(): DatabaseState {
   }
 }
 
-function saveStore(state: DatabaseState): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+async function saveStore(state: DatabaseState): Promise<void> {
+  const clean = stripUndefined(state);
+  if (isFirebaseConfigured && db) {
+    try {
+      await setDoc(doc(db, FS_COLLECTION, FS_DOC), clean);
+    } catch {
+      // ignore if Firestore rules reject
+    }
   }
-  fs.writeFileSync(DB_PATH, JSON.stringify(state, null, 2), "utf-8");
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(DB_PATH, JSON.stringify(clean, null, 2), "utf-8");
+  } catch {
+    // ignore read-only fs errors
+  }
 }
 
 function recomputeDerivedState(state: DatabaseState): void {
   const nowMs = Date.now();
-  // Auto-mark DELAYED if 40-minute countdown expired
   for (const o of state.orders) {
     if (
       (o.status === "ASSIGNED" || o.status === "PICKED_UP") &&
@@ -505,13 +458,75 @@ function recomputeDerivedState(state: DatabaseState): void {
   }
 }
 
-export function getState(): DatabaseState {
-  const state = ensureStore();
+function autoAssignOrderInState(state: DatabaseState, order: Order): boolean {
+  const cfg = state.autoDispatchConfig || {
+    maxActivePerCourier: 3,
+    preferSameRegion: true,
+    maxDistanceKm: 10,
+  };
+  const branch =
+    state.branches.find((b) => b.id === order.branchId) || state.branches[0];
+
+  const eligible = state.couriers.filter(
+    (c) =>
+      (c.status === "ONLINE" || c.status === "ON_DELIVERY") &&
+      c.activeOrderCount < cfg.maxActivePerCourier
+  );
+  if (eligible.length === 0) return false;
+
+  let bestCourier: Courier | null = null;
+  let bestScore = -Infinity;
+  let bestDist = 0;
+
+  for (const c of eligible) {
+    const distToShop = calcDistanceKm(c.lat, c.lng, branch.lat, branch.lng);
+    if (distToShop > cfg.maxDistanceKm) continue;
+
+    const distanceScore = Math.max(0, 45 - distToShop * 6);
+    const loadScore =
+      c.status === "ONLINE" && c.activeOrderCount === 0
+        ? 30
+        : Math.max(0, 22 - c.activeOrderCount * 10);
+    const regionScore =
+      cfg.preferSameRegion && c.region === branch.region ? 15 : 0;
+    const fairnessScore = Math.max(0, 10 - c.deliveredToday * 0.4);
+
+    const total = distanceScore + loadScore + regionScore + fairnessScore;
+    if (total > bestScore) {
+      bestScore = total;
+      bestCourier = c;
+      bestDist = distToShop;
+    }
+  }
+
+  if (!bestCourier) return false;
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  order.courierId = bestCourier.id;
+  order.courierName = bestCourier.name;
+  order.status = "ASSIGNED";
+  order.assignedAt = now;
+  order.acceptedAt = now;
+  order.deadlineAt = new Date(nowMs + 40 * 60_000).toISOString();
+  order.dispatchReason = `Otomatik Atandı • Dükkana ${bestDist} km • ${
+    bestCourier.activeOrderCount === 0
+      ? "Müsait"
+      : `${bestCourier.activeOrderCount} paket`
+  } • Skor ${Math.round(bestScore)}/100`;
+
+  bestCourier.activeOrderCount += 1;
+  if (bestCourier.status === "ONLINE") bestCourier.status = "ON_DELIVERY";
+  return true;
+}
+
+export async function getState(): Promise<DatabaseState> {
+  const state = await ensureStore();
   recomputeDerivedState(state);
   return state;
 }
 
-export function createOrder(input: {
+export async function createOrder(input: {
   externalId?: string;
   platform: PlatformType;
   branchId: string;
@@ -524,8 +539,8 @@ export function createOrder(input: {
   amount: number;
   paymentMethod: PaymentMethod;
   scheduledFor?: string | null;
-}): Order {
-  const state = ensureStore();
+}): Promise<Order> {
+  const state = await ensureStore();
   const branch =
     state.branches.find((b) => b.id === input.branchId) || state.branches[0];
 
@@ -565,122 +580,16 @@ export function createOrder(input: {
     state.jetonBalance -= 1;
   }
 
-  // Akıllı Otomatik Dağıtım modu aktifse yeni siparişi en uygun kuryeye anında ata
   if (state.dispatchMode === "AUTO" && order.status === "PENDING") {
     autoAssignOrderInState(state, order);
   }
 
   recomputeDerivedState(state);
-  saveStore(state);
+  await saveStore(state);
   return order;
 }
 
-function autoAssignOrderInState(state: DatabaseState, order: Order): boolean {
-  const cfg = state.autoDispatchConfig || {
-    maxActivePerCourier: 3,
-    preferSameRegion: true,
-    maxDistanceKm: 10,
-  };
-  const branch =
-    state.branches.find((b) => b.id === order.branchId) || state.branches[0];
-
-  const eligible = state.couriers.filter(
-    (c) =>
-      (c.status === "ONLINE" || c.status === "ON_DELIVERY") &&
-      c.activeOrderCount < cfg.maxActivePerCourier
-  );
-  if (eligible.length === 0) return false;
-
-  let bestCourier: Courier | null = null;
-  let bestScore = -Infinity;
-  let bestDist = 0;
-
-  for (const c of eligible) {
-    const distToShop = calcDistanceKm(c.lat, c.lng, branch.lat, branch.lng);
-    if (distToShop > cfg.maxDistanceKm) continue;
-
-    // 1. Dükkana yakınlık (%45 - max 45 puan)
-    const distanceScore = Math.max(0, 45 - distToShop * 6);
-    // 2. Müsaitlik & paket yükü (%30 - boş kurye 30 puan, her aktif paket -10)
-    const loadScore =
-      c.status === "ONLINE" && c.activeOrderCount === 0
-        ? 30
-        : Math.max(0, 22 - c.activeOrderCount * 10);
-    // 3. Aynı bölge önceliği (%15)
-    const regionScore =
-      cfg.preferSameRegion && c.region === branch.region ? 15 : 0;
-    // 4. Adil günlük dağılım (%10)
-    const fairnessScore = Math.max(0, 10 - c.deliveredToday * 0.4);
-
-    const total = distanceScore + loadScore + regionScore + fairnessScore;
-    if (total > bestScore) {
-      bestScore = total;
-      bestCourier = c;
-      bestDist = distToShop;
-    }
-  }
-
-  if (!bestCourier) return false;
-
-  const nowMs = Date.now();
-  const now = new Date(nowMs).toISOString();
-  order.courierId = bestCourier.id;
-  order.courierName = bestCourier.name;
-  order.status = "ASSIGNED";
-  order.assignedAt = now;
-  order.acceptedAt = now;
-  order.deadlineAt = new Date(nowMs + 40 * 60_000).toISOString();
-  order.dispatchReason = `Otomatik Atandı • Dükkana ${bestDist} km • ${
-    bestCourier.activeOrderCount === 0 ? "Müsait" : `${bestCourier.activeOrderCount} paket`
-  } • Skor ${Math.round(bestScore)}/100`;
-
-  bestCourier.activeOrderCount += 1;
-  if (bestCourier.status === "ONLINE") bestCourier.status = "ON_DELIVERY";
-  return true;
-}
-
-export function updateDispatchSettings(patch: {
-  dispatchMode?: DispatchMode;
-  autoDispatchConfig?: Partial<AutoDispatchConfig>;
-  runAutoNow?: boolean;
-}): {
-  dispatchMode: DispatchMode;
-  autoDispatchConfig: AutoDispatchConfig;
-  assignedCount: number;
-} {
-  const state = ensureStore();
-  recomputeDerivedState(state);
-
-  if (patch.dispatchMode) {
-    state.dispatchMode = patch.dispatchMode;
-  }
-  if (patch.autoDispatchConfig) {
-    state.autoDispatchConfig = {
-      ...state.autoDispatchConfig,
-      ...patch.autoDispatchConfig,
-    };
-  }
-
-  let assignedCount = 0;
-  if (patch.runAutoNow || patch.dispatchMode === "AUTO") {
-    const pending = state.orders.filter((o) => o.status === "PENDING");
-    for (const order of pending) {
-      if (autoAssignOrderInState(state, order)) {
-        assignedCount += 1;
-      }
-    }
-  }
-
-  recomputeDerivedState(state);
-  saveStore(state);
-  return {
-    dispatchMode: state.dispatchMode,
-    autoDispatchConfig: state.autoDispatchConfig,
-    assignedCount,
-  };
-}
-
-export function updateOrder(
+export async function updateOrder(
   id: string,
   patch: {
     status?: OrderStatus;
@@ -689,8 +598,8 @@ export function updateOrder(
     deliveredLat?: number | null;
     deliveredLng?: number | null;
   }
-): Order | null {
-  const state = ensureStore();
+): Promise<Order | null> {
+  const state = await ensureStore();
   const order = state.orders.find((o) => o.id === id);
   if (!order) return null;
 
@@ -715,7 +624,6 @@ export function updateOrder(
         if (order.status === "PENDING" || order.status === "SCHEDULED") {
           order.status = "ASSIGNED";
           order.acceptedAt = now;
-          // 40-minute live countdown starts when accepted/assigned
           order.deadlineAt = new Date(nowMs + 40 * 60_000).toISOString();
         }
       }
@@ -746,11 +654,11 @@ export function updateOrder(
   }
 
   recomputeDerivedState(state);
-  saveStore(state);
+  await saveStore(state);
   return order;
 }
 
-export function createCourier(input: {
+export async function createCourier(input: {
   name: string;
   username?: string;
   password?: string;
@@ -759,8 +667,8 @@ export function createCourier(input: {
   plate: string;
   pin?: string;
   earningsPerOrder?: number;
-}): Courier {
-  const state = ensureStore();
+}): Promise<Courier> {
+  const state = await ensureStore();
   const autoUser = input.name
     .trim()
     .toLowerCase()
@@ -769,7 +677,10 @@ export function createCourier(input: {
   const courier: Courier = {
     id: uid("cur"),
     name: input.name.trim(),
-    username: input.username?.trim() || autoUser || `kurye${Date.now().toString().slice(-3)}`,
+    username:
+      input.username?.trim() ||
+      autoUser ||
+      `kurye${Date.now().toString().slice(-3)}`,
     password: input.password?.trim() || "123456",
     phone: input.phone.trim(),
     pin: input.pin?.trim() || input.password?.trim() || "1234",
@@ -784,11 +695,11 @@ export function createCourier(input: {
     earningsPerOrder: Number(input.earningsPerOrder) || 45,
   };
   state.couriers.push(courier);
-  saveStore(state);
+  await saveStore(state);
   return courier;
 }
 
-export function updateCourier(
+export async function updateCourier(
   id: string,
   patch: {
     status?: CourierStatus;
@@ -801,8 +712,8 @@ export function updateCourier(
     plate?: string;
     earningsPerOrder?: number;
   }
-): Courier | null {
-  const state = ensureStore();
+): Promise<Courier | null> {
+  const state = await ensureStore();
   const courier = state.couriers.find((c) => c.id === id);
   if (!courier) return null;
 
@@ -821,20 +732,20 @@ export function updateCourier(
     courier.earningsPerOrder = patch.earningsPerOrder;
   courier.lastSeenAt = new Date().toISOString();
 
-  saveStore(state);
+  await saveStore(state);
   return courier;
 }
 
-export function deleteCourier(id: string): boolean {
-  const state = ensureStore();
+export async function deleteCourier(id: string): Promise<boolean> {
+  const state = await ensureStore();
   const prevLen = state.couriers.length;
   state.couriers = state.couriers.filter((c) => c.id !== id);
   if (state.couriers.length === prevLen) return false;
-  saveStore(state);
+  await saveStore(state);
   return true;
 }
 
-export function createBranch(input: {
+export async function createBranch(input: {
   name: string;
   brand: string;
   region: string;
@@ -843,8 +754,8 @@ export function createBranch(input: {
   lat?: number;
   lng?: number;
   feePerDelivery?: number;
-}): Branch {
-  const state = ensureStore();
+}): Promise<Branch> {
+  const state = await ensureStore();
   const branch: Branch = {
     id: uid("br"),
     name: input.name.trim(),
@@ -858,27 +769,27 @@ export function createBranch(input: {
     active: true,
   };
   state.branches.push(branch);
-  saveStore(state);
+  await saveStore(state);
   return branch;
 }
 
-export function deleteBranch(id: string): boolean {
-  const state = ensureStore();
+export async function deleteBranch(id: string): Promise<boolean> {
+  const state = await ensureStore();
   const prevLen = state.branches.length;
   state.branches = state.branches.filter((b) => b.id !== id);
   if (state.branches.length === prevLen) return false;
-  saveStore(state);
+  await saveStore(state);
   return true;
 }
 
-export function createCourierRequest(input: {
+export async function createCourierRequest(input: {
   type: RequestType;
   category?: EmergencyCategory;
   courierId: string;
   orderId?: string | null;
   message: string;
-}): CourierRequest | null {
-  const state = ensureStore();
+}): Promise<CourierRequest | null> {
+  const state = await ensureStore();
   const courier = state.couriers.find((c) => c.id === input.courierId);
   if (!courier) return null;
 
@@ -894,15 +805,15 @@ export function createCourierRequest(input: {
     createdAt: new Date().toISOString(),
   };
   state.requests.unshift(req);
-  saveStore(state);
+  await saveStore(state);
   return req;
 }
 
-export function resolveCourierRequest(
+export async function resolveCourierRequest(
   id: string,
   status: "APPROVED" | "REJECTED"
-): CourierRequest | null {
-  const state = ensureStore();
+): Promise<CourierRequest | null> {
+  const state = await ensureStore();
   const req = state.requests.find((r) => r.id === id);
   if (!req) return null;
 
@@ -918,15 +829,15 @@ export function resolveCourierRequest(
       recomputeDerivedState(state);
     }
   }
-  saveStore(state);
+  await saveStore(state);
   return req;
 }
 
-export function toggleShiftBooking(
+export async function toggleShiftBooking(
   shiftId: string,
   courierId: string
-): ShiftSlot | null {
-  const state = ensureStore();
+): Promise<ShiftSlot | null> {
+  const state = await ensureStore();
   const shift = state.shifts.find((s) => s.id === shiftId);
   if (!shift) return null;
 
@@ -938,28 +849,69 @@ export function toggleShiftBooking(
   } else if (shift.bookedCourierIds.length < shift.capacity) {
     shift.bookedCourierIds.push(courierId);
   }
-  saveStore(state);
+  await saveStore(state);
   return shift;
 }
 
-export function updateIntegrations(
+export async function updateIntegrations(
   integrations: IntegrationConfig[]
-): IntegrationConfig[] {
-  const state = ensureStore();
+): Promise<IntegrationConfig[]> {
+  const state = await ensureStore();
   state.integrations = integrations;
-  saveStore(state);
+  await saveStore(state);
   return state.integrations;
 }
 
-export function addJetons(amount: number): number {
-  const state = ensureStore();
+export async function addJetons(amount: number): Promise<number> {
+  const state = await ensureStore();
   state.jetonBalance = Math.max(0, state.jetonBalance + amount);
-  saveStore(state);
+  await saveStore(state);
   return state.jetonBalance;
 }
 
-export function simulateIncomingOrder(): Order {
-  const state = ensureStore();
+export async function updateDispatchSettings(patch: {
+  dispatchMode?: DispatchMode;
+  autoDispatchConfig?: Partial<AutoDispatchConfig>;
+  runAutoNow?: boolean;
+}): Promise<{
+  dispatchMode: DispatchMode;
+  autoDispatchConfig: AutoDispatchConfig;
+  assignedCount: number;
+}> {
+  const state = await ensureStore();
+  recomputeDerivedState(state);
+
+  if (patch.dispatchMode) {
+    state.dispatchMode = patch.dispatchMode;
+  }
+  if (patch.autoDispatchConfig) {
+    state.autoDispatchConfig = {
+      ...state.autoDispatchConfig,
+      ...patch.autoDispatchConfig,
+    };
+  }
+
+  let assignedCount = 0;
+  if (patch.runAutoNow || patch.dispatchMode === "AUTO") {
+    const pending = state.orders.filter((o) => o.status === "PENDING");
+    for (const order of pending) {
+      if (autoAssignOrderInState(state, order)) {
+        assignedCount += 1;
+      }
+    }
+  }
+
+  recomputeDerivedState(state);
+  await saveStore(state);
+  return {
+    dispatchMode: state.dispatchMode,
+    autoDispatchConfig: state.autoDispatchConfig,
+    assignedCount,
+  };
+}
+
+export async function simulateIncomingOrder(): Promise<Order> {
+  const state = await ensureStore();
   const platforms: PlatformType[] = [
     "YEMEKSEPETI",
     "GETIR",

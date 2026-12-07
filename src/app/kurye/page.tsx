@@ -164,9 +164,12 @@ export default function FitiFitiCourierApp() {
   });
 
   const [locationGranted, setLocationGranted] = useState(false);
+  const [locationDenied, setLocationDenied] = useState(false);
+  const [locationLoading, setLocationLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [toast, setToast] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const lastGpsSentRef = useRef<number>(0);
 
   const prevPoolCountRef = useRef<number | null>(null);
   const prevMyActiveCountRef = useRef<number | null>(null);
@@ -263,7 +266,11 @@ export default function FitiFitiCourierApp() {
         .query({ name: "geolocation" as PermissionName })
         .then((res) => {
           setLocationGranted(res.state === "granted");
-          res.onchange = () => setLocationGranted(res.state === "granted");
+          setLocationDenied(res.state === "denied");
+          res.onchange = () => {
+            setLocationGranted(res.state === "granted");
+            setLocationDenied(res.state === "denied");
+          };
         })
         .catch(() => {});
     }
@@ -274,14 +281,46 @@ export default function FitiFitiCourierApp() {
     [state, selectedCourierId]
   );
 
+  // Continuous live GPS tracking (watchPosition throttled every 12s) once granted
+  useEffect(() => {
+    if (loggedOut || !courier || !locationGranted) return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+
+    const watchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const now = Date.now();
+        if (now - lastGpsSentRef.current < 12_000) return;
+        lastGpsSentRef.current = now;
+        await fetch("/api/couriers", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: courier.id,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          }),
+        }).catch(() => {});
+        fetchState();
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    );
+
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [loggedOut, courier, locationGranted, fetchState]);
+
   const requestLocation = useCallback(() => {
     if (!courier || typeof navigator === "undefined" || !navigator.geolocation) {
       showToast("Tarayıcı konum erişimini desteklemiyor.");
       return;
     }
+    setLocationLoading(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        setLocationLoading(false);
         setLocationGranted(true);
+        setLocationDenied(false);
+        lastGpsSentRef.current = Date.now();
         await fetch("/api/couriers", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -291,13 +330,20 @@ export default function FitiFitiCourierApp() {
             lng: pos.coords.longitude,
           }),
         });
-        showToast("Canlı konum güncellendi.");
+        showToast("Canlı GPS konumun haritada güncellendi!");
         fetchState();
       },
-      () => {
+      (err) => {
+        setLocationLoading(false);
         setLocationGranted(false);
-        showToast("Konum izni kapalı. Lütfen tarayıcı ayarlarından izin verin.");
-      }
+        if (err.code === err.PERMISSION_DENIED) {
+          setLocationDenied(true);
+          showToast("Konum engellenmiş. Adres çubuğundaki kilit simgesinden izin verin.");
+        } else {
+          showToast("GPS sinyali alınamadı, tekrar deneyin.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }, [courier, fetchState, showToast]);
 
@@ -1369,6 +1415,80 @@ export default function FitiFitiCourierApp() {
               >
                 Seçili Temayla Devam Et
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* MANDATORY GPS LOCATION GATE OVERLAY */}
+        {!locationGranted && (
+          <div className="absolute inset-0 z-[60] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-5">
+            <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl space-y-4">
+              <div
+                style={{ background: theme.headerGradient }}
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-lg"
+              >
+                <MapPin className="h-8 w-8" />
+              </div>
+
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  Canlı Konum İzni Zorunludur
+                </h2>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Haritada gerçek konumunuzun görünmesi ve size en yakın paketlerin
+                  atanabilmesi için konum izni vermeniz gerekmektedir.
+                </p>
+              </div>
+
+              {!locationDenied ? (
+                <button
+                  onClick={requestLocation}
+                  disabled={locationLoading}
+                  style={{ background: theme.headerGradient }}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold text-white shadow-lg active:scale-[0.98] transition disabled:opacity-60"
+                >
+                  <MapPin className="h-4 w-4" />
+                  {locationLoading
+                    ? "Konum İsteniyor..."
+                    : "Konuma İzin Ver (GPS Başlat)"}
+                </button>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-2xl bg-red-50 border border-red-200 p-3.5 text-left text-xs text-red-900 space-y-1.5">
+                    <div className="font-extrabold text-red-700">
+                      Tarayıcıda Konum Daha Önce Engellenmiş:
+                    </div>
+                    <ol className="list-decimal pl-4 space-y-1 text-[11px] leading-relaxed">
+                      <li>
+                        Üstteki adres çubuğunun solundaki <b>🔒 Kilit / Ayarlar</b>{" "}
+                        simgesine dokun.
+                      </li>
+                      <li>
+                        <b>İzinler → Konum → İzin Ver</b> seçeneğini aç.
+                      </li>
+                      <li>
+                        Aşağıdaki <b>Sayfayı Yenile</b> butonuna bas.
+                      </li>
+                    </ol>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={requestLocation}
+                      className="rounded-xl border border-slate-300 bg-white py-2.5 text-xs font-bold text-slate-700"
+                    >
+                      Tekrar Dene
+                    </button>
+                    <button
+                      onClick={() => window.location.reload()}
+                      style={{ background: theme.headerGradient }}
+                      className="rounded-xl py-2.5 text-xs font-extrabold text-white"
+                    >
+                      Sayfayı Yenile
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

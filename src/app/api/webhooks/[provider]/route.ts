@@ -10,14 +10,6 @@ const PROVIDER_MAP: Record<string, PlatformType> = {
   custom: "CUSTOM_API",
 };
 
-/**
- * Ortak Webhook Giriş Noktası:
- * POST /api/webhooks/yemeksepeti
- * POST /api/webhooks/getir
- * POST /api/webhooks/trendyol
- * POST /api/webhooks/migros
- * POST /api/webhooks/custom  (Birleşik POS / Zincir API)
- */
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ provider: string }> }
@@ -27,10 +19,9 @@ export async function POST(
     const platform = PROVIDER_MAP[provider.toLowerCase()] || "CUSTOM_API";
     const payload = await req.json();
 
-    const state = getState();
+    const state = await getState();
     const defaultBranchId = state.branches[0]?.id || "br_komagene_1";
 
-    // Esnek alan eşleştirme (farklı platform ve birleşik API JSON formatlarını destekler)
     const externalId = String(
       payload.externalId ||
         payload.orderNumber ||
@@ -61,23 +52,21 @@ export async function POST(
     );
 
     const amount = Number(
-      payload.amount ??
-        payload.totalPrice ??
-        payload.price?.total ??
-        0
+      payload.amount ?? payload.totalPrice ?? payload.price?.total ?? 0
     );
 
     const rawPay = String(
       payload.paymentMethod || payload.paymentType || "ONLINE"
     ).toUpperCase();
 
-    const paymentMethod: PaymentMethod = rawPay.includes("CASH") || rawPay.includes("NAKIT")
-      ? "CASH"
-      : rawPay.includes("CARD") || rawPay.includes("POS") || rawPay.includes("KART")
-      ? "CARD"
-      : "ONLINE";
+    const paymentMethod: PaymentMethod =
+      rawPay.includes("CASH") || rawPay.includes("NAKIT")
+        ? "CASH"
+        : rawPay.includes("CARD") || rawPay.includes("POS") || rawPay.includes("KART")
+        ? "CARD"
+        : "ONLINE";
 
-    const order = createOrder({
+    const order = await createOrder({
       externalId,
       platform,
       branchId: payload.branchId || defaultBranchId,

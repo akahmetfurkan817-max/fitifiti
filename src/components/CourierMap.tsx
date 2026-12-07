@@ -65,6 +65,11 @@ export default function CourierMap({
     });
     L.marker([courier.lat, courier.lng], { icon: courierIcon }).addTo(group);
 
+    // Keep map centered on courier's real GPS coordinates when they update
+    if (mapRef.current && courier.lat && courier.lng) {
+      mapRef.current.panTo([courier.lat, courier.lng], { animate: true });
+    }
+
     // Branches
     branches.forEach((b) => {
       const icon = L.divIcon({

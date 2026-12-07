@@ -4,13 +4,14 @@ import { createBranch, deleteBranch, getState } from "@/lib/store";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json(getState().branches);
+  const state = await getState();
+  return NextResponse.json(state.branches);
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const branch = createBranch(body);
+    const branch = await createBranch(body);
     return NextResponse.json(branch, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -26,7 +27,7 @@ export async function DELETE(req: NextRequest) {
     if (!body.id) {
       return NextResponse.json({ error: "Şube ID gerekli" }, { status: 400 });
     }
-    const ok = deleteBranch(body.id);
+    const ok = await deleteBranch(body.id);
     if (!ok) {
       return NextResponse.json({ error: "Şube bulunamadı" }, { status: 404 });
     }

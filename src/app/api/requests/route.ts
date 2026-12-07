@@ -8,13 +8,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json(getState().requests);
+  const state = await getState();
+  return NextResponse.json(state.requests);
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const created = createCourierRequest(body);
+    const created = await createCourierRequest(body);
     if (!created) {
       return NextResponse.json({ error: "Kurye bulunamadı" }, { status: 404 });
     }
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const resolved = resolveCourierRequest(body.id, body.status);
+    const resolved = await resolveCourierRequest(body.id, body.status);
     if (!resolved) {
       return NextResponse.json({ error: "Talep bulunamadı" }, { status: 404 });
     }

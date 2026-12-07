@@ -8,7 +8,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await req.json();
-    const updated = updateOrder(id, body);
+    const updated = await updateOrder(id, body);
     if (!updated) {
       return NextResponse.json({ error: "Sipariş bulunamadı" }, { status: 404 });
     }

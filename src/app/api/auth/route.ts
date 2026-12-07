@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     if (role === "courier") {
       const identifier = String(body.identifier || "").trim().toLowerCase().replace(/\s+/g, "");
       const password = String(body.password || "").trim();
-      const state = getState();
+      const state = await getState();
 
       const courier = state.couriers.find((c) => {
         const uname = (c.username || "").trim().toLowerCase();

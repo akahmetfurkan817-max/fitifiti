@@ -4,13 +4,14 @@ import { createCourier, deleteCourier, getState, updateCourier } from "@/lib/sto
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json(getState().couriers);
+  const state = await getState();
+  return NextResponse.json(state.couriers);
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const courier = createCourier(body);
+    const courier = await createCourier(body);
     return NextResponse.json(courier, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -26,7 +27,7 @@ export async function PATCH(req: NextRequest) {
     if (!body.id) {
       return NextResponse.json({ error: "Kurye ID gerekli" }, { status: 400 });
     }
-    const updated = updateCourier(body.id, body);
+    const updated = await updateCourier(body.id, body);
     if (!updated) {
       return NextResponse.json({ error: "Kurye bulunamadı" }, { status: 404 });
     }
@@ -45,7 +46,7 @@ export async function DELETE(req: NextRequest) {
     if (!body.id) {
       return NextResponse.json({ error: "Kurye ID gerekli" }, { status: 400 });
     }
-    const ok = deleteCourier(body.id);
+    const ok = await deleteCourier(body.id);
     if (!ok) {
       return NextResponse.json({ error: "Kurye bulunamadı" }, { status: 404 });
     }

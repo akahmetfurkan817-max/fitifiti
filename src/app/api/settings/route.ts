@@ -9,7 +9,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const state = getState();
+  const state = await getState();
   return NextResponse.json({
     integrations: state.integrations,
     jetonBalance: state.jetonBalance,
@@ -22,7 +22,7 @@ export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
     if (body.dispatchMode || body.autoDispatchConfig || body.runAutoNow) {
-      const result = updateDispatchSettings({
+      const result = await updateDispatchSettings({
         dispatchMode: body.dispatchMode,
         autoDispatchConfig: body.autoDispatchConfig,
         runAutoNow: Boolean(body.runAutoNow),
@@ -30,11 +30,11 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json(result);
     }
     if (Array.isArray(body.integrations)) {
-      const updated = updateIntegrations(body.integrations);
+      const updated = await updateIntegrations(body.integrations);
       return NextResponse.json({ integrations: updated });
     }
     if (typeof body.addJetons === "number") {
-      const jetonBalance = addJetons(body.addJetons);
+      const jetonBalance = await addJetons(body.addJetons);
       return NextResponse.json({ jetonBalance });
     }
     return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
