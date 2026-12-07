@@ -1,0 +1,40 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createCourier, getState, updateCourier } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  return NextResponse.json(getState().couriers);
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const courier = createCourier(body);
+    return NextResponse.json(courier, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: "Kurye eklenemedi", detail: String(error) },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    if (!body.id) {
+      return NextResponse.json({ error: "Kurye ID gerekli" }, { status: 400 });
+    }
+    const updated = updateCourier(body.id, body);
+    if (!updated) {
+      return NextResponse.json({ error: "Kurye bulunamadı" }, { status: 404 });
+    }
+    return NextResponse.json(updated);
+  } catch (error) {
+    return NextResponse.json(
+      { error: "Kurye güncellenemedi", detail: String(error) },
+      { status: 400 }
+    );
+  }
+}

@@ -1,0 +1,612 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Check,
+  Copy,
+  Plus,
+  Send,
+  Store,
+  Truck,
+  Wallet,
+  Webhook,
+} from "lucide-react";
+import type {
+  Branch,
+  Courier,
+  CourierStatus,
+  DatabaseState,
+  IntegrationConfig,
+} from "@/lib/types";
+import { formatTRY } from "@/lib/format";
+
+interface ManagementProps {
+  state: DatabaseState;
+  onRefresh: () => void;
+}
+
+export function CouriersView({ state, onRefresh }: ManagementProps) {
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("123456");
+  const [phone, setPhone] = useState("");
+  const [region, setRegion] = useState("ÜNYE 1");
+  const [plate, setPlate] = useState("");
+  const [earnings, setEarnings] = useState("45");
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    await fetch("/api/couriers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        username,
+        password,
+        phone,
+        region,
+        plate,
+        earningsPerOrder: Number(earnings) || 45,
+      }),
+    });
+    setName("");
+    setUsername("");
+    setPassword("123456");
+    setPhone("");
+    setPlate("");
+    onRefresh();
+  };
+
+  const changeStatus = async (id: string, status: CourierStatus) => {
+    await fetch("/api/couriers", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    onRefresh();
+  };
+
+  const updateCredentials = async (id: string, currentUser?: string, currentPass?: string) => {
+    const newUser = window.prompt("Kurye Kullanıcı Adı:", currentUser || "");
+    if (newUser === null) return;
+    const newPass = window.prompt("Kurye Giriş Şifresi:", currentPass || "123456");
+    if (newPass === null) return;
+    await fetch("/api/couriers", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, username: newUser, password: newPass }),
+    });
+    onRefresh();
+  };
+
+  return (
+    <div className="p-5 space-y-5 overflow-y-auto h-full">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <Truck className="h-5 w-5 text-brand-orange" /> Kurye Yönetimi & Giriş Şifreleri
+          </h2>
+          <p className="text-xs text-slate-500">
+            Kurye ekleyin, her kuryeye özel kullanıcı adı ve şifre atayın, vardiya ve hakedişlerini izleyin.
+          </p>
+        </div>
+      </div>
+
+      <form
+        onSubmit={handleAdd}
+        className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-2.5 rounded-xl bg-white p-4 border border-slate-200 shadow-sm"
+      >
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ad Soyad"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          required
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="Kullanıcı Adı"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Şifre (123456)"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="Telefon (05XX...)"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          value={region}
+          onChange={(e) => setRegion(e.target.value)}
+          placeholder="Bölge (ÜNYE 1)"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          value={plate}
+          onChange={(e) => setPlate(e.target.value)}
+          placeholder="Plaka"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          type="number"
+          value={earnings}
+          onChange={(e) => setEarnings(e.target.value)}
+          placeholder="Paket Başı (₺)"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <button
+          type="submit"
+          className="flex items-center justify-center gap-1.5 rounded-lg bg-brand-orange px-4 py-2 text-xs font-bold text-white hover:bg-brand-orangeHover"
+        >
+          <Plus className="h-4 w-4" /> Kurye Ekle
+        </button>
+      </form>
+
+      <div className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+            <tr>
+              <th className="px-4 py-3">Kurye</th>
+              <th className="px-4 py-3">Kullanıcı Adı / Şifre</th>
+              <th className="px-4 py-3">Bölge / Plaka</th>
+              <th className="px-4 py-3">Telefon</th>
+              <th className="px-4 py-3">Durum</th>
+              <th className="px-4 py-3">Bugün Teslim</th>
+              <th className="px-4 py-3">Hakediş</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {state.couriers.map((c: Courier) => (
+              <tr key={c.id} className="hover:bg-slate-50">
+                <td className="px-4 py-3 font-bold text-slate-800">{c.name}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+                      {c.username || "-"} / {c.password || c.pin}
+                    </span>
+                    <button
+                      onClick={() => updateCredentials(c.id, c.username, c.password || c.pin)}
+                      className="text-[11px] font-bold text-brand-navy hover:underline"
+                    >
+                      Değiştir
+                    </button>
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-slate-600">
+                  {c.region} • <span className="font-mono">{c.plate}</span>
+                </td>
+                <td className="px-4 py-3 text-slate-600">{c.phone}</td>
+                <td className="px-4 py-3">
+                  <select
+                    value={c.status}
+                    onChange={(e) =>
+                      changeStatus(c.id, e.target.value as CourierStatus)
+                    }
+                    className="rounded border border-slate-300 px-2 py-1 text-xs font-semibold"
+                  >
+                    <option value="ONLINE">Çevrimiçi</option>
+                    <option value="ON_DELIVERY">Dağıtımda</option>
+                    <option value="ON_BREAK">Molada</option>
+                    <option value="OFFLINE">Çevrimdışı</option>
+                  </select>
+                </td>
+                <td className="px-4 py-3 font-semibold text-slate-800">
+                  {c.deliveredToday} paket
+                </td>
+                <td className="px-4 py-3 font-bold text-green-700">
+                  {formatTRY(c.deliveredToday * c.earningsPerOrder)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function BranchesView({ state, onRefresh }: ManagementProps) {
+  const [name, setName] = useState("");
+  const [brand, setBrand] = useState("Komagene");
+  const [region, setRegion] = useState("ÜNYE 1");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [fee, setFee] = useState("45");
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    await fetch("/api/branches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        brand,
+        region,
+        address,
+        phone,
+        feePerDelivery: Number(fee) || 45,
+      }),
+    });
+    setName("");
+    setAddress("");
+    setPhone("");
+    onRefresh();
+  };
+
+  return (
+    <div className="p-5 space-y-5 overflow-y-auto h-full">
+      <div>
+        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <Store className="h-5 w-5 text-purple-700" /> Restoran & Şube Yönetimi
+        </h2>
+        <p className="text-xs text-slate-500">
+          Anlaşmalı restoranlarınızı ve çiğ köfteci şubelerinizi buradan tanımlayın.
+        </p>
+      </div>
+
+      <form
+        onSubmit={handleAdd}
+        className="grid grid-cols-1 md:grid-cols-6 gap-3 rounded-xl bg-white p-4 border border-slate-200 shadow-sm"
+      >
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Şube Adı (Komagene 4)"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          value={brand}
+          onChange={(e) => setBrand(e.target.value)}
+          placeholder="Marka"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          value={region}
+          onChange={(e) => setRegion(e.target.value)}
+          placeholder="Bölge"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Adres"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <input
+          type="number"
+          value={fee}
+          onChange={(e) => setFee(e.target.value)}
+          placeholder="Paket Ücreti (₺)"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+        />
+        <button
+          type="submit"
+          className="flex items-center justify-center gap-1.5 rounded-lg bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-800"
+        >
+          <Plus className="h-4 w-4" /> Şube Ekle
+        </button>
+      </form>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {state.branches.map((b: Branch) => (
+          <div
+            key={b.id}
+            className="rounded-xl bg-white p-4 border border-slate-200 shadow-sm space-y-1.5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-800 text-sm">{b.name}</span>
+              <span className="rounded-full bg-purple-100 text-purple-800 px-2.5 py-0.5 text-[11px] font-bold">
+                {b.region}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">{b.address}</p>
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+              <span className="text-slate-500">{b.phone}</span>
+              <span className="font-bold text-green-700">
+                Paket: {formatTRY(b.feePerDelivery)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ReportsView({ state }: ManagementProps) {
+  const delivered = state.orders.filter((o) => o.status === "DELIVERED");
+  const totalRevenue = delivered.reduce((s, o) => s + o.amount, 0);
+  const cashTotal = delivered
+    .filter((o) => o.paymentMethod === "CASH")
+    .reduce((s, o) => s + o.amount, 0);
+  const cardTotal = delivered
+    .filter((o) => o.paymentMethod === "CARD")
+    .reduce((s, o) => s + o.amount, 0);
+  const onlineTotal = delivered
+    .filter((o) => o.paymentMethod === "ONLINE")
+    .reduce((s, o) => s + o.amount, 0);
+
+  return (
+    <div className="p-5 space-y-5 overflow-y-auto h-full">
+      <div>
+        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <Wallet className="h-5 w-5 text-green-600" /> Gün Sonu Kasa & Hakediş Raporu
+        </h2>
+        <p className="text-xs text-slate-500">
+          Teslim edilen siparişlerin ödeme dağılımı ve kurye bazlı kazanç özeti.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="rounded-xl bg-white p-4 border border-slate-200 shadow-sm">
+          <div className="text-xs text-slate-500 font-semibold">Toplam Ciro (Teslim)</div>
+          <div className="text-xl font-extrabold text-slate-800 mt-1">
+            {formatTRY(totalRevenue)}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">{delivered.length} teslimat</div>
+        </div>
+        <div className="rounded-xl bg-white p-4 border border-slate-200 shadow-sm">
+          <div className="text-xs text-slate-500 font-semibold">Kapıda Nakit</div>
+          <div className="text-xl font-extrabold text-emerald-600 mt-1">
+            {formatTRY(cashTotal)}
+          </div>
+        </div>
+        <div className="rounded-xl bg-white p-4 border border-slate-200 shadow-sm">
+          <div className="text-xs text-slate-500 font-semibold">Kapıda Kart (POS)</div>
+          <div className="text-xl font-extrabold text-blue-600 mt-1">
+            {formatTRY(cardTotal)}
+          </div>
+        </div>
+        <div className="rounded-xl bg-white p-4 border border-slate-200 shadow-sm">
+          <div className="text-xs text-slate-500 font-semibold">Online Ödeme</div>
+          <div className="text-xl font-extrabold text-purple-600 mt-1">
+            {formatTRY(onlineTotal)}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-x-auto">
+        <div className="px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-800">
+          Kurye Bazlı Günlük Hakediş
+        </div>
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+            <tr>
+              <th className="px-4 py-3">Kurye</th>
+              <th className="px-4 py-3">Bölge</th>
+              <th className="px-4 py-3">Teslimat Adedi</th>
+              <th className="px-4 py-3">Paket Başı</th>
+              <th className="px-4 py-3">Toplam Hakediş</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {state.couriers.map((c) => (
+              <tr key={c.id}>
+                <td className="px-4 py-3 font-bold text-slate-800">{c.name}</td>
+                <td className="px-4 py-3 text-slate-500">{c.region}</td>
+                <td className="px-4 py-3 font-semibold">{c.deliveredToday}</td>
+                <td className="px-4 py-3">{formatTRY(c.earningsPerOrder)}</td>
+                <td className="px-4 py-3 font-bold text-green-700">
+                  {formatTRY(c.deliveredToday * c.earningsPerOrder)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function IntegrationsView({ state, onRefresh }: ManagementProps) {
+  const [items, setItems] = useState<IntegrationConfig[]>(state.integrations);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://fitifitikurye.com";
+
+  const webhookPathFor = (id: string) => {
+    const slug =
+      id === "CUSTOM_API"
+        ? "custom"
+        : id.toLowerCase();
+    return `${origin}/api/webhooks/${slug}`;
+  };
+
+  const updateItem = (idx: number, patch: Partial<IntegrationConfig>) => {
+    setItems((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+    );
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ integrations: items }),
+      });
+      setSavedMsg("Entegrasyon ayarları kaydedildi!");
+      setTimeout(() => setSavedMsg(""), 3000);
+      onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sendWebhookTest = async (id: string) => {
+    const slug = id === "CUSTOM_API" ? "custom" : id.toLowerCase();
+    await fetch(`/api/webhooks/${slug}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        externalId: `#${slug.slice(0, 3).toUpperCase()}-${Math.floor(10000 + Math.random() * 89999)}`,
+        customerName: "Webhook Test Müşteri",
+        customerPhone: "0532 000 00 00",
+        address: "Kaledere Mah. Webhook Test Cad. No:1, Ünye",
+        amount: 245,
+        paymentMethod: "ONLINE",
+        note: `${id} üzerinden gelen canlı Webhook testi`,
+      }),
+    });
+    onRefresh();
+    setSavedMsg(`${id} Webhook test siparişi Canlı Operasyon ekranına düştü!`);
+    setTimeout(() => setSavedMsg(""), 3500);
+  };
+
+  const copyUrl = (id: string) => {
+    navigator.clipboard.writeText(webhookPathFor(id));
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  return (
+    <div className="p-5 space-y-5 overflow-y-auto h-full">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <Webhook className="h-5 w-5 text-sky-600" /> Platform & Birleşik API Entegrasyonları
+          </h2>
+          <p className="text-xs text-slate-500">
+            Çiğ köfteci abinin mevcut birleşik API anahtarlarını veya Trendyol / Yemeksepeti / Getir / Migros bilgilerini buradan bağlayın.
+          </p>
+        </div>
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="rounded-lg bg-brand-navy px-5 py-2 text-xs font-bold text-white hover:bg-brand-navyDark disabled:opacity-60"
+        >
+          {saving ? "Kaydediliyor..." : "Tüm Ayarları Kaydet"}
+        </button>
+      </div>
+
+      {savedMsg && (
+        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+          {savedMsg}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {items.map((cfg, idx) => (
+          <div
+            key={cfg.id}
+            className="rounded-xl bg-white p-4 border border-slate-200 shadow-sm space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <div className="font-bold text-sm text-slate-800">{cfg.name}</div>
+              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cfg.enabled}
+                  onChange={(e) => updateItem(idx, { enabled: e.target.checked })}
+                  className="h-4 w-4 accent-brand-orange"
+                />
+                Aktif
+              </label>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 flex items-center justify-between gap-2">
+              <div className="truncate text-[11px] font-mono text-slate-600">
+                <span className="font-bold text-slate-800">Webhook URL: </span>
+                {webhookPathFor(cfg.id)}
+              </div>
+              <button
+                type="button"
+                onClick={() => copyUrl(cfg.id)}
+                className="shrink-0 flex items-center gap-1 rounded bg-white border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                {copiedId === cfg.id ? (
+                  <>
+                    <Check className="h-3 w-3 text-green-600" /> Kopyalandı
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" /> Kopyala
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Bağlantı Modu
+                </label>
+                <select
+                  value={cfg.mode}
+                  onChange={(e) =>
+                    updateItem(idx, {
+                      mode: e.target.value as "WEBHOOK" | "POLLING",
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                >
+                  <option value="WEBHOOK">Webhook (Anlık İtme)</option>
+                  <option value="POLLING">REST API (Periyodik Çekme)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Supplier / Vendor ID
+                </label>
+                <input
+                  value={cfg.vendorId}
+                  onChange={(e) => updateItem(idx, { vendorId: e.target.value })}
+                  placeholder="Örn: 123456"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  API Key / Token
+                </label>
+                <input
+                  value={cfg.apiKey}
+                  onChange={(e) => updateItem(idx, { apiKey: e.target.value })}
+                  placeholder="API Anahtarı"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  API Secret
+                </label>
+                <input
+                  type="password"
+                  value={cfg.apiSecret}
+                  onChange={(e) => updateItem(idx, { apiSecret: e.target.value })}
+                  placeholder="••••••••"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => sendWebhookTest(cfg.id)}
+                className="flex items-center gap-1.5 rounded-lg bg-sky-50 border border-sky-200 px-3 py-1.5 text-[11px] font-bold text-sky-700 hover:bg-sky-100"
+              >
+                <Send className="h-3.5 w-3.5" /> Test Siparişi Gönder (Webhook)
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Fıtı Fıtı Kurye",
+  "short_name": "Fıtı Fıtı",
+  "description": "Fıtı Fıtı Kurye — Mobil Öncelikli Kurye ve Teslimat Yönetim Sistemi",
+  "start_url": "/kurye",
+  "display": "standalone",
+  "background_color": "#0D47A1",
+  "theme_color": "#0D47A1",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
