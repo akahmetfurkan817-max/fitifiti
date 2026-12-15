@@ -12,25 +12,30 @@ export interface HesapKuryeConfig {
   printPassword: string;
 }
 
+function cleanVal(v: string | undefined | null): string {
+  if (!v) return "";
+  return v.trim().replace(/^["']+|["']+$/g, "").trim();
+}
+
 export function resolveHesapKuryeConfig(
   integrations?: IntegrationConfig[]
 ): HesapKuryeConfig {
   const custom = integrations?.find((i) => i.id === "CUSTOM_API");
   return {
     apiUrl: (
-      custom?.apiUrl ||
-      process.env.HESAPKURYE_API_URL ||
+      cleanVal(process.env.HESAPKURYE_API_URL) ||
+      cleanVal(custom?.apiUrl) ||
       "https://api.hesapkurye.com"
     ).replace(/\/+$/, ""),
-    apiKey: custom?.apiKey || process.env.HESAPKURYE_API_KEY || "",
-    apiSecret: custom?.apiSecret || process.env.HESAPKURYE_API_SECRET || "",
+    apiKey: cleanVal(process.env.HESAPKURYE_API_KEY) || cleanVal(custom?.apiKey),
+    apiSecret: cleanVal(process.env.HESAPKURYE_API_SECRET) || cleanVal(custom?.apiSecret),
     restaurantId:
-      custom?.vendorId || process.env.HESAPKURYE_RESTAURANT_ID || "",
-    modposRestaurantId: Number(process.env.HESAPKURYE_MODPOS_RESTAURANT_ID || 2314),
-    modposProjectId: Number(process.env.HESAPKURYE_MODPOS_PROJECT_ID || 3),
-    modposToken: process.env.HESAPKURYE_MODPOS_TOKEN || "",
-    printUsername: process.env.HESAPKURYE_PRINT_USERNAME || "",
-    printPassword: process.env.HESAPKURYE_PRINT_PASSWORD || "",
+      cleanVal(process.env.HESAPKURYE_RESTAURANT_ID) || cleanVal(custom?.vendorId),
+    modposRestaurantId: Number(cleanVal(process.env.HESAPKURYE_MODPOS_RESTAURANT_ID) || 2314),
+    modposProjectId: Number(cleanVal(process.env.HESAPKURYE_MODPOS_PROJECT_ID) || 3),
+    modposToken: cleanVal(process.env.HESAPKURYE_MODPOS_TOKEN),
+    printUsername: cleanVal(process.env.HESAPKURYE_PRINT_USERNAME),
+    printPassword: cleanVal(process.env.HESAPKURYE_PRINT_PASSWORD),
   };
 }
 
@@ -89,21 +94,32 @@ export function mapHesapKuryePlatform(
 }
 
 export async function checkHesapKuryeCredentials(cfg: HesapKuryeConfig) {
-  if (!cfg.apiKey || !cfg.apiSecret || !cfg.restaurantId) {
+  const apiKey = cleanVal(cfg.apiKey);
+  const apiSecret = cleanVal(cfg.apiSecret);
+  const restaurantId = cleanVal(cfg.restaurantId);
+
+  if (!apiKey || !apiSecret || !restaurantId) {
+    const missing: string[] = [];
+    if (!apiKey) missing.push("HESAPKURYE_API_KEY");
+    if (!apiSecret) missing.push("HESAPKURYE_API_SECRET");
+    if (!restaurantId) missing.push("HESAPKURYE_RESTAURANT_ID");
     return {
       ok: false,
-      error: "ApiKey, ApiSecret veya RestaurantID eksik.",
+      error: `Eksik anahtar: ${missing.join(", ")} (Vercel'e eklediyseniz Redeploy yapmanız gerekir).`,
       restaurantLabel: null as string | null,
     };
   }
 
   const res = await fetch(`${cfg.apiUrl}/OutSource/check-credential`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
     body: JSON.stringify({
-      ApiKey: cfg.apiKey,
-      ApiSecret: cfg.apiSecret,
-      RestaurantID: cfg.restaurantId,
+      ApiKey: apiKey,
+      ApiSecret: apiSecret,
+      RestaurantID: restaurantId,
     }),
     cache: "no-store",
   });
@@ -117,10 +133,11 @@ export async function checkHesapKuryeCredentials(cfg: HesapKuryeConfig) {
   }
 
   if (!res.ok) {
+    const detail = typeof parsed === "string" ? parsed : JSON.stringify(parsed);
     return {
       ok: false,
       status: res.status,
-      error: typeof parsed === "string" ? parsed : JSON.stringify(parsed),
+      error: `HesapKurye (${res.status}): ${detail} [KeyLen=${apiKey.length}, SecretLen=${apiSecret.length}, RestIdLen=${restaurantId.length}]`,
       restaurantLabel: null as string | null,
     };
   }
