@@ -4,7 +4,9 @@ import { useState } from "react";
 import {
   Check,
   Copy,
+  PlugZap,
   Plus,
+  RefreshCw,
   Send,
   Store,
   Trash2,
@@ -464,6 +466,64 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [hkLoading, setHkLoading] = useState<"test" | "sync" | null>(null);
+  const [hkStatus, setHkStatus] = useState<{
+    ok: boolean;
+    restaurantLabel?: string | null;
+    paymentMethodsCount?: number;
+    modposReachable?: boolean;
+    modposPackageCount?: number;
+    error?: string | null;
+    checkedAt?: string;
+  } | null>(null);
+
+  const testHesapKurye = async () => {
+    setHkLoading("test");
+    try {
+      const res = await fetch("/api/integrations/hesapkurye", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test" }),
+      });
+      const data = await res.json();
+      setHkStatus(data);
+      if (data.ok) {
+        setSavedMsg(
+          `HesapKurye canlı bağlantı başarılı! (${data.restaurantLabel || "Bağlı"} • ${data.paymentMethodsCount || 0} ödeme yöntemi)`
+        );
+      } else {
+        setSavedMsg(`HesapKurye bağlantı hatası: ${data.error || "Bilinmeyen hata"}`);
+      }
+      setTimeout(() => setSavedMsg(""), 5000);
+    } finally {
+      setHkLoading(null);
+    }
+  };
+
+  const syncHesapKurye = async () => {
+    setHkLoading("sync");
+    try {
+      const res = await fetch("/api/integrations/hesapkurye", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync", days: 1 }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setSavedMsg(
+          data.importedCount > 0
+            ? `HesapKurye senkronize edildi: ${data.importedCount} yeni sipariş Geliyaa Kurye havuzuna aktarıldı!`
+            : `HesapKurye senkronize edildi (${data.fetchedCount || 0} paket kontrol edildi, yeni bekleyen sipariş yok).`
+        );
+        onRefresh();
+      } else {
+        setSavedMsg(`Senkronizasyon hatası: ${data.error || "Bilinmeyen hata"}`);
+      }
+      setTimeout(() => setSavedMsg(""), 5000);
+    } finally {
+      setHkLoading(null);
+    }
+  };
 
   const saveDispatchSettings = async (runAutoNow = false, overrideMode?: DispatchMode) => {
     const modeToSave = overrideMode || dispatchMode;
@@ -493,12 +553,12 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
   };
 
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://fitifitikurye.com";
+    typeof window !== "undefined" ? window.location.origin : "https://geliyaakurye.com";
 
   const webhookPathFor = (id: string) => {
     const slug =
       id === "CUSTOM_API"
-        ? "custom"
+        ? "hesapkurye"
         : id.toLowerCase();
     return `${origin}/api/webhooks/${slug}`;
   };
@@ -526,7 +586,7 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
   };
 
   const sendWebhookTest = async (id: string) => {
-    const slug = id === "CUSTOM_API" ? "custom" : id.toLowerCase();
+    const slug = id === "CUSTOM_API" ? "hesapkurye" : id.toLowerCase();
     await fetch(`/api/webhooks/${slug}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -556,10 +616,10 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <Webhook className="h-5 w-5 text-sky-600" /> Platform & Birleşik API Entegrasyonları
+            <Webhook className="h-5 w-5 text-[#1B3B2B]" /> HesapKurye & Platform Entegrasyonları
           </h2>
           <p className="text-xs text-slate-500">
-            Çiğ köfteci abinin mevcut birleşik API anahtarlarını veya Trendyol / Yemeksepeti / Getir / Migros bilgilerini buradan bağlayın.
+            HesapKurye / Yemek Pos / Dış Kaynak / Mod Pos bağlantısını yönetin; Trendyol, Yemeksepeti, Getir ve Migros siparişlerini tek havuzda toplayın.
           </p>
         </div>
         <button
@@ -577,11 +637,78 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
         </div>
       )}
 
+      {/* LIVE HESAPKURYE / UNIFIED POS CONNECTION CARD */}
+      <div className="rounded-xl bg-gradient-to-r from-[#11261C] via-[#1B3B2B] to-[#26533D] p-5 text-white shadow-md space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img
+              src="/geliyaa-logo.jpg"
+              alt="Geliyaa Kurye"
+              className="h-12 w-12 rounded-full object-cover ring-2 ring-[#D97706]/60 bg-white shadow"
+            />
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-extrabold tracking-tight">
+                  HesapKurye Canlı POS Köprüsü (Yemek Pos • Dış Kaynak • Mod Pos)
+                </h3>
+                <span className="rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                  {hkStatus?.ok ? `Bağlı: ${hkStatus.restaurantLabel}` : "Anahtarlar Tanımlı (.env)"}
+                </span>
+              </div>
+              <p className="text-xs text-emerald-100/80 mt-0.5">
+                Yemeksepeti, Getir Yemek, Trendyol Yemek ve Migros Yemek siparişleri HesapKurye API (api.hesapkurye.com) üzerinden Geliyaa Kurye paneline bağlanır.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={testHesapKurye}
+              disabled={hkLoading !== null}
+              className="flex items-center gap-1.5 rounded-lg bg-[#D97706] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#B45309] disabled:opacity-60 transition shadow-sm"
+            >
+              <PlugZap className="h-3.5 w-3.5" />
+              {hkLoading === "test" ? "Test Ediliyor..." : "Bağlantıyı Test Et (Canlı API)"}
+            </button>
+            <button
+              type="button"
+              onClick={syncHesapKurye}
+              disabled={hkLoading !== null}
+              className="flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-60 transition"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${hkLoading === "sync" ? "animate-spin" : ""}`} />
+              {hkLoading === "sync" ? "Çekiliyor..." : "Siparişleri Şimdi Çek"}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
+            <div className="text-[10px] text-emerald-200/80 font-semibold">API Sunucusu</div>
+            <div className="font-mono font-bold text-white truncate">https://api.hesapkurye.com</div>
+          </div>
+          <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
+            <div className="text-[10px] text-emerald-200/80 font-semibold">Mod Pos / Proje</div>
+            <div className="font-bold text-white">Restoran ID: 2314 • Proje ID: 3</div>
+          </div>
+          <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
+            <div className="text-[10px] text-emerald-200/80 font-semibold">Canlı Test Sonucu</div>
+            <div className="font-bold text-emerald-200 truncate">
+              {hkStatus
+                ? hkStatus.ok
+                  ? `${hkStatus.restaurantLabel} • ${hkStatus.paymentMethodsCount ?? 0} Ödeme Tipi`
+                  : `Hata: ${hkStatus.error}`
+                : "Test için sağdaki butona tıklayın"}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* 3-MODE DISPATCH ENGINE SETTINGS CARD */}
       <div className="rounded-xl bg-white p-5 border border-slate-200 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-extrabold text-[#0D47A1]">
+            <h3 className="text-sm font-extrabold text-[#1B3B2B]">
               Sipariş Dağıtım Modu (3 Seçenekli Akıllı Motor)
             </h3>
             <p className="text-xs text-slate-500">

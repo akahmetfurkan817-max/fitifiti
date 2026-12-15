@@ -9,11 +9,11 @@ module.exports = {
     extend: {
       colors: {
         brand: {
-          navy: "#0D47A1",
-          navyLight: "#1565C0",
-          navyDark: "#0A367A",
-          orange: "#F57C00",
-          orangeHover: "#E65100",
+          navy: "#1B3B2B",
+          navyLight: "#26533D",
+          navyDark: "#11261C",
+          orange: "#D97706",
+          orangeHover: "#B45309",
           green: "#16A34A",
           red: "#E53935",
           redBanner: "#C62828",

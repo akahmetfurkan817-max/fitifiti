@@ -2,14 +2,18 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fıtı Fıtı Kurye — Kurye ve Teslimat Yönetim Sistemi",
+  title: "Geliyaa Kurye — Kurye ve Teslimat Hizmetleri",
   description:
-    "Fıtı Fıtı Kurye mobil öncelikli kurye uygulaması ve canlı operasyon paneli.",
+    "Geliyaa Kurye mobil öncelikli kurye uygulaması, HesapKurye / POS entegrasyonu ve canlı operasyon paneli.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/geliyaa-logo.jpg",
+    apple: "/geliyaa-logo.jpg",
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0D47A1",
+  themeColor: "#1B3B2B",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,

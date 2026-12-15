@@ -940,7 +940,7 @@ export function PermissionsView({
         <div>
           <div className="font-bold text-sm text-slate-800">PWA Kurulumu</div>
           <p className="text-xs text-slate-500">
-            Tarayıcı menüsünden &ldquo;Ana Ekrana Ekle&rdquo; diyerek Fıtı Fıtı Kurye&rsquo;yi
+            Tarayıcı menüsünden &ldquo;Ana Ekrana Ekle&rdquo; diyerek Geliyaa Kurye&rsquo;yi
             uygulama gibi tam ekran kullanabilirsiniz.
           </p>
         </div>

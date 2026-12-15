@@ -277,15 +277,17 @@ export default function DispatchDashboard() {
 
   if (!adminAuthed) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0D47A1] p-4">
-        <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden">
-          <div className="bg-[#0A367A] px-6 py-7 text-center text-white">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F57C00] text-2xl shadow-md mb-3">
-              🛵
-            </div>
-            <h1 className="text-xl font-extrabold">Fıtı Fıtı Kurye</h1>
-            <p className="text-xs text-blue-200 mt-1">
-              Yönetici / Operasyon Paneli Girişi
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#11261C] via-[#1B3B2B] to-[#26533D] p-4">
+        <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden border border-white/10">
+          <div className="bg-gradient-to-b from-[#11261C] to-[#1B3B2B] px-6 py-7 text-center text-white">
+            <img
+              src="/geliyaa-logo.jpg"
+              alt="Geliyaa Kurye"
+              className="mx-auto h-24 w-24 rounded-full object-cover shadow-lg ring-4 ring-[#D97706]/40 bg-white mb-3"
+            />
+            <h1 className="text-xl font-extrabold tracking-tight">Geliyaa Kurye</h1>
+            <p className="text-xs text-emerald-200/90 mt-1">
+              Kurye ve Teslimat Hizmetleri • Operasyon Paneli
             </p>
           </div>
           <form onSubmit={handleAdminLogin} className="p-6 space-y-4">
@@ -298,7 +300,7 @@ export default function DispatchDashboard() {
                 value={adminUser}
                 onChange={(e) => setAdminUser(e.target.value)}
                 placeholder="admin"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0D47A1] focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#1B3B2B] focus:outline-none"
               />
             </div>
             <div>
@@ -311,7 +313,7 @@ export default function DispatchDashboard() {
                 value={adminPass}
                 onChange={(e) => setAdminPass(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0D47A1] focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#1B3B2B] focus:outline-none"
               />
             </div>
             {authError && (
@@ -321,14 +323,14 @@ export default function DispatchDashboard() {
             )}
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0D47A1] py-3 text-sm font-bold text-white hover:bg-[#1565C0] transition"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2B] py-3 text-sm font-bold text-white hover:bg-[#26533D] transition shadow-sm"
             >
               <Lock className="h-4 w-4" /> Panele Giriş Yap
             </button>
             <div className="text-center pt-1">
               <Link
                 href="/kurye"
-                className="text-xs font-bold text-[#F57C00] hover:underline"
+                className="text-xs font-bold text-[#D97706] hover:underline"
               >
                 Kurye Mobil Girişine Git →
               </Link>
@@ -341,10 +343,14 @@ export default function DispatchDashboard() {
 
   if (!state) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-100">
-        <div className="text-center space-y-2">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-brand-orange border-t-transparent" />
-          <p className="text-sm font-bold text-brand-navy">Fıtı Fıtı Kurye Yükleniyor...</p>
+      <div className="flex h-screen items-center justify-center bg-[#f4f7f4]">
+        <div className="text-center space-y-3">
+          <img
+            src="/geliyaa-logo.jpg"
+            alt="Geliyaa Kurye"
+            className="mx-auto h-16 w-16 rounded-full object-cover shadow-md ring-2 ring-[#1B3B2B]/20 bg-white animate-pulse"
+          />
+          <p className="text-sm font-bold text-brand-navy">Geliyaa Kurye Yükleniyor...</p>
         </div>
       </div>
     );
@@ -378,20 +384,22 @@ export default function DispatchDashboard() {
     : [];
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#f3f5f9]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#f4f7f4]">
       {/* TOP BAR */}
-      <header className="flex h-13 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3 py-2 shadow-sm z-20">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/90 bg-white px-3 py-2 shadow-sm z-20">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-orange text-white shadow-sm font-black text-base">
-              🛵
-            </div>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/geliyaa-logo.jpg"
+              alt="Geliyaa Kurye"
+              className="h-10 w-10 rounded-full object-cover shadow-sm ring-2 ring-[#1B3B2B]/20 bg-white"
+            />
             <div className="leading-tight">
               <div className="font-extrabold text-brand-navy text-sm tracking-tight">
-                FITI FITI KURYE
+                GELİYAA KURYE
               </div>
-              <div className="text-[10px] font-semibold text-slate-400">
-                Canlı Operasyon Merkezi • On Dijital
+              <div className="text-[10px] font-semibold text-emerald-700/80">
+                Kurye ve Teslimat Hizmetleri • Canlı Operasyon
               </div>
             </div>
           </div>
@@ -414,8 +422,8 @@ export default function DispatchDashboard() {
           <div className="hidden xl:flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
             {(
               [
-                { id: "ADMIN_ONLY", label: "Yönetici Atamalı", active: "bg-[#0D47A1] text-white shadow-xs" },
-                { id: "POOL", label: "Paket Havuzu", active: "bg-[#F57C00] text-white shadow-xs" },
+                { id: "ADMIN_ONLY", label: "Yönetici Atamalı", active: "bg-[#1B3B2B] text-white shadow-xs" },
+                { id: "POOL", label: "Paket Havuzu", active: "bg-[#D97706] text-white shadow-xs" },
                 { id: "AUTO", label: "Otomatik (AI)", active: "bg-emerald-600 text-white shadow-xs" },
               ] as const
             ).map((m) => (

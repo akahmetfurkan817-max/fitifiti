@@ -1,4 +1,5 @@
 export type CourierThemeId =
+  | "geliyaa_forest"
   | "royal_purple"
   | "classic_navy"
   | "midnight_dark"
@@ -20,10 +21,21 @@ export interface CourierTheme {
 
 export const COURIER_THEMES: CourierTheme[] = [
   {
+    id: "geliyaa_forest",
+    name: "Geliyaa Orman & Fındık",
+    subtitle: "Geliyaa Kurye resmi orman yeşili ve fındık kehribarı",
+    badge: "Resmi Tema",
+    headerGradient: "linear-gradient(135deg, #11261C 0%, #1B3B2B 55%, #26533D 100%)",
+    primary: "#1B3B2B",
+    accent: "#D97706",
+    pageBg: "#F4F7F4",
+    isDark: false,
+    swatch: ["#11261C", "#1B3B2B", "#D97706"],
+  },
+  {
     id: "royal_purple",
     name: "Mor Gece Premium",
     subtitle: "Asil mor, derin indigo ve altın vurgu",
-    badge: "Önerilen",
     headerGradient: "linear-gradient(135deg, #3B0764 0%, #6D28D9 58%, #4C1D95 100%)",
     primary: "#5B21B6",
     accent: "#F59E0B",
@@ -34,7 +46,7 @@ export const COURIER_THEMES: CourierTheme[] = [
   {
     id: "classic_navy",
     name: "Klasik Lacivert",
-    subtitle: "Fıtı Fıtı klasik lacivert ve turuncu",
+    subtitle: "Klasik lacivert ve turuncu",
     headerGradient: "linear-gradient(135deg, #0D47A1 0%, #1565C0 100%)",
     primary: "#0D47A1",
     accent: "#F57C00",

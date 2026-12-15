@@ -1,0 +1,166 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createOrder, getState, updateIntegrations } from "@/lib/store";
+import {
+  checkHesapKuryeCredentials,
+  fetchHesapKuryePaymentMethods,
+  fetchModposPackages,
+  fetchOutSourcePackage,
+  mapHesapKuryePayment,
+  mapHesapKuryePlatform,
+  resolveHesapKuryeConfig,
+  updateHesapKuryeStatus,
+} from "@/lib/hesapkurye";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    const state = await getState();
+    const cfg = resolveHesapKuryeConfig(state.integrations);
+    const cred = await checkHesapKuryeCredentials(cfg);
+    const customIntegration = state.integrations.find((i) => i.id === "CUSTOM_API");
+
+    return NextResponse.json({
+      ok: cred.ok,
+      connected: cred.ok,
+      restaurantLabel: cred.restaurantLabel,
+      error: cred.error || null,
+      apiUrl: cfg.apiUrl,
+      modposRestaurantId: cfg.modposRestaurantId,
+      modposProjectId: cfg.modposProjectId,
+      hasCredentials: Boolean(cfg.apiKey && cfg.apiSecret && cfg.restaurantId),
+      lastSyncAt: customIntegration?.lastSyncAt || null,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, connected: false, error: String(error) },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || "test");
+    const state = await getState();
+    const cfg = resolveHesapKuryeConfig(state.integrations);
+
+    if (action === "test") {
+      const [cred, paymentRes, modposRes] = await Promise.all([
+        checkHesapKuryeCredentials(cfg),
+        fetchHesapKuryePaymentMethods(cfg),
+        fetchModposPackages(cfg, 1),
+      ]);
+
+      return NextResponse.json({
+        ok: cred.ok,
+        restaurantLabel: cred.restaurantLabel,
+        error: cred.error || null,
+        paymentMethodsCount: paymentRes.methods.length,
+        modposReachable: modposRes.ok,
+        modposPackageCount: modposRes.packages.length,
+        checkedAt: new Date().toISOString(),
+      });
+    }
+
+    if (action === "sync") {
+      const days = Math.max(1, Math.min(14, Number(body.days || 1)));
+      const modposRes = await fetchModposPackages(cfg, days);
+      const packages: Record<string, unknown>[] = [...modposRes.packages];
+
+      if (body.remoteOrderNumber) {
+        const single = await fetchOutSourcePackage(cfg, String(body.remoteOrderNumber));
+        if (single.ok && single.data && typeof single.data === "object") {
+          packages.push(single.data as Record<string, unknown>);
+        }
+      }
+
+      const existingExternalIds = new Set(state.orders.map((o) => o.externalId));
+      const defaultBranchId = state.branches[0]?.id || "br_komagene_1";
+      let importedCount = 0;
+
+      for (const pkg of packages) {
+        const extId = String(
+          pkg.RemoteOrderNumber ||
+            pkg.OrderNumber ||
+            pkg.OrderId ||
+            pkg.ID ||
+            pkg.id ||
+            ""
+        ).trim();
+        if (!extId || existingExternalIds.has(extId)) continue;
+
+        const paymentRaw =
+          (pkg.PaymentMethod as number | string | undefined) ??
+          (pkg.PaymentName as string | undefined) ??
+          (pkg.PaymentType as string | undefined);
+        const sourceRaw = String(
+          pkg.Platform ||
+            pkg.Source ||
+            pkg.Channel ||
+            pkg.IntegrationName ||
+            pkg.OrderSource ||
+            ""
+        );
+
+        await createOrder({
+          externalId: extId.startsWith("#") ? extId : `#${extId}`,
+          platform: mapHesapKuryePlatform(sourceRaw, String(pkg.PaymentName || "")),
+          branchId: defaultBranchId,
+          customerName: String(
+            pkg.CustomerName || pkg.FullName || pkg.ClientName || "HesapKurye Müşterisi"
+          ),
+          customerPhone: String(
+            pkg.CustomerPhone || pkg.Phone || pkg.ClientPhone || "-"
+          ),
+          address: String(
+            pkg.Address || pkg.DeliveryAddress || pkg.FullAddress || "Adres belirtilmedi"
+          ),
+          note: pkg.Note || pkg.OrderNote ? String(pkg.Note || pkg.OrderNote) : undefined,
+          lat: typeof pkg.Lat === "number" ? pkg.Lat : undefined,
+          lng: typeof pkg.Lng === "number" ? pkg.Lng : undefined,
+          amount: Number(pkg.TotalPrice ?? pkg.Amount ?? pkg.Price ?? 0),
+          paymentMethod: mapHesapKuryePayment(paymentRaw),
+        });
+        existingExternalIds.add(extId);
+        importedCount++;
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedIntegrations = state.integrations.map((item) =>
+        item.id === "CUSTOM_API" ? { ...item, lastSyncAt: nowIso } : item
+      );
+      await updateIntegrations(updatedIntegrations);
+
+      return NextResponse.json({
+        ok: true,
+        fetchedCount: packages.length,
+        importedCount,
+        syncedAt: nowIso,
+      });
+    }
+
+    if (action === "update_status") {
+      if (!body.remoteOrderNumber || !body.status) {
+        return NextResponse.json(
+          { ok: false, error: "remoteOrderNumber ve status zorunludur." },
+          { status: 400 }
+        );
+      }
+      const res = await updateHesapKuryeStatus(cfg, {
+        remoteOrderNumber: String(body.remoteOrderNumber),
+        status: String(body.status),
+        integrationType: body.integrationType ? Number(body.integrationType) : undefined,
+      });
+      return NextResponse.json(res);
+    }
+
+    return NextResponse.json({ ok: false, error: "Geçersiz action" }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: "HesapKurye işlemi başarısız", detail: String(error) },
+      { status: 500 }
+    );
+  }
+}

@@ -273,14 +273,14 @@ function createSeedData(): DatabaseState {
   const integrations: IntegrationConfig[] = [
     {
       id: "CUSTOM_API",
-      name: "Birleşik POS / Zincir API (Özel)",
+      name: "HesapKurye / Birleşik POS (Yemek Pos • Dış Kaynak)",
       enabled: true,
-      mode: "WEBHOOK",
-      apiUrl: "",
+      mode: "POLLING",
+      apiUrl: "https://api.hesapkurye.com",
       apiKey: "",
       apiSecret: "",
       vendorId: "",
-      pollIntervalSec: 10,
+      pollIntervalSec: 15,
       lastSyncAt: null,
     },
     {
@@ -334,7 +334,7 @@ function createSeedData(): DatabaseState {
   ];
 
   return {
-    companyName: "Fıtı Fıtı Kurye",
+    companyName: "Geliyaa Kurye",
     jetonBalance: 450,
     dispatchMode: "ADMIN_ONLY",
     autoDispatchConfig: {
@@ -355,7 +355,7 @@ function createSeedData(): DatabaseState {
 function mergeWithSeed(parsed: Partial<DatabaseState>): DatabaseState {
   const seed = createSeedData();
   return {
-    companyName: "Fıtı Fıtı Kurye",
+    companyName: "Geliyaa Kurye",
     jetonBalance: parsed.jetonBalance ?? seed.jetonBalance,
     dispatchMode: parsed.dispatchMode ?? "ADMIN_ONLY",
     autoDispatchConfig: parsed.autoDispatchConfig ?? seed.autoDispatchConfig,

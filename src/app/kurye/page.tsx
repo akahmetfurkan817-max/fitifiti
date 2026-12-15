@@ -138,7 +138,7 @@ function formatCountdown(deadlineIso: string | null | undefined, nowMs: number) 
   };
 }
 
-export default function FitiFitiCourierApp() {
+export default function GeliyaaCourierApp() {
   const [state, setState] = useState<DatabaseState | null>(null);
   const [selectedCourierId, setSelectedCourierId] = useState<string>("");
   const [loggedOut, setLoggedOut] = useState(true);
@@ -153,7 +153,7 @@ export default function FitiFitiCourierApp() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [themeModalOpen, setThemeModalOpen] = useState(false);
-  const [themeId, setThemeId] = useState<CourierThemeId>("royal_purple");
+  const [themeId, setThemeId] = useState<CourierThemeId>("geliyaa_forest");
 
   const theme = useMemo(() => getCourierTheme(themeId), [themeId]);
 
@@ -460,10 +460,14 @@ export default function FitiFitiCourierApp() {
 
   if (!authChecked || !state || !courier) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0D47A1] text-white">
-        <div className="text-center space-y-2">
-          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-[#F57C00] border-t-transparent" />
-          <div className="text-sm font-bold">Fıtı Fıtı Kurye Yükleniyor...</div>
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#11261C] via-[#1B3B2B] to-[#26533D] text-white">
+        <div className="text-center space-y-3">
+          <img
+            src="/geliyaa-logo.jpg"
+            alt="Geliyaa Kurye"
+            className="mx-auto h-16 w-16 rounded-full object-cover shadow-lg ring-4 ring-[#D97706]/40 bg-white animate-pulse"
+          />
+          <div className="text-sm font-bold">Geliyaa Kurye Yükleniyor...</div>
         </div>
       </div>
     );
@@ -472,21 +476,20 @@ export default function FitiFitiCourierApp() {
   // Login screen after "Çıkış Yap"
   if (loggedOut) {
     return (
-      <div className="min-h-screen bg-slate-200 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl overflow-hidden border border-slate-200">
+      <div className="min-h-screen bg-gradient-to-br from-[#11261C] via-[#1B3B2B] to-[#26533D] flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden border border-white/10">
           <div
             style={{ background: theme.headerGradient }}
             className="px-6 py-7 text-center text-white"
           >
-            <div
-              style={{ backgroundColor: theme.accent }}
-              className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-2xl shadow-md mb-3"
-            >
-              🛵
-            </div>
-            <h1 className="text-xl font-extrabold">Fıtı Fıtı Kurye</h1>
+            <img
+              src="/geliyaa-logo.jpg"
+              alt="Geliyaa Kurye"
+              className="mx-auto h-24 w-24 rounded-full object-cover shadow-lg ring-4 ring-white/25 bg-white mb-3"
+            />
+            <h1 className="text-xl font-extrabold tracking-tight">Geliyaa Kurye</h1>
             <p className="text-xs text-white/80 mt-1">
-              Kurye Mobil Giriş Ekranı
+              Kurye ve Teslimat Hizmetleri • Mobil Giriş
             </p>
           </div>
           <form onSubmit={handleFirebaseOrDemoLogin} className="p-6 space-y-3.5">
@@ -499,7 +502,7 @@ export default function FitiFitiCourierApp() {
                 value={loginIdentifier}
                 onChange={(e) => setLoginIdentifier(e.target.value)}
                 placeholder="Örn: isakurye veya 05469147445"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#0D47A1] focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#1B3B2B] focus:outline-none"
               />
             </div>
             <div>
@@ -512,7 +515,7 @@ export default function FitiFitiCourierApp() {
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="••••••"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#0D47A1] focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#1B3B2B] focus:outline-none"
               />
             </div>
             {loginError && (
@@ -522,12 +525,13 @@ export default function FitiFitiCourierApp() {
             )}
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#0D47A1] py-3 text-sm font-bold text-white hover:bg-[#1565C0]"
+              style={{ backgroundColor: theme.primary }}
+              className="w-full rounded-xl py-3 text-sm font-bold text-white hover:opacity-95 transition shadow-sm"
             >
               Giriş Yap
             </button>
             <div className="text-center pt-1">
-              <Link href="/" className="text-xs font-bold text-[#F57C00] hover:underline">
+              <Link href="/" className="text-xs font-bold text-[#D97706] hover:underline">
                 ← Yönetici Paneli Girişi
               </Link>
             </div>
@@ -588,9 +592,16 @@ export default function FitiFitiCourierApp() {
                   <ArrowLeft className="h-6 w-6" />
                 </button>
               )}
-              <h1 className="text-lg font-semibold tracking-tight">
-                {SCREEN_TITLES[screen]}
-              </h1>
+              <div className="flex items-center gap-2">
+                <img
+                  src="/geliyaa-logo.jpg"
+                  alt="Geliyaa"
+                  className="h-8 w-8 rounded-full object-cover ring-2 ring-white/30 bg-white"
+                />
+                <h1 className="text-base font-bold tracking-tight">
+                  {SCREEN_TITLES[screen]}
+                </h1>
+              </div>
             </div>
 
             <div className="relative flex items-center gap-1">
@@ -692,7 +703,7 @@ export default function FitiFitiCourierApp() {
         {infoOpen && (
           <div className="bg-blue-50 border-b border-blue-200 px-4 py-3 text-xs text-slate-700 flex items-center justify-between gap-2 z-20">
             <div>
-              <div className="font-bold text-[#0D47A1]">Fıtı Fıtı Kurye v3.0.9</div>
+              <div className="font-bold text-[#1B3B2B]">Geliyaa Kurye v3.1.0</div>
               <div className="text-[11px] text-slate-500">
                 Veri Kaynağı:{" "}
                 {isFirebaseConfigured
@@ -1036,25 +1047,36 @@ export default function FitiFitiCourierApp() {
               {/* THEMED DRAWER HEADER */}
               <div
                 style={{ background: theme.headerGradient }}
-                className="px-4 pt-6 pb-4 text-white space-y-3"
+                className="px-4 pt-5 pb-4 text-white space-y-3"
               >
-                <div className="flex items-start justify-between">
-                  <div className="space-y-0.5 text-sm">
-                    <div>
-                      <span className="font-bold">İsim: </span>
-                      <span className="font-normal">{courier.name}</span>
-                    </div>
-                    <div>
-                      <span className="font-bold">Telefon: </span>
-                      <span className="font-normal">{courier.phone}</span>
+                <div className="flex items-center justify-between pb-2 border-b border-white/15">
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src="/geliyaa-logo.jpg"
+                      alt="Geliyaa Kurye"
+                      className="h-10 w-10 rounded-full object-cover ring-2 ring-white/35 bg-white shadow"
+                    />
+                    <div className="leading-tight">
+                      <div className="font-extrabold text-sm tracking-tight">GELİYAA KURYE</div>
+                      <div className="text-[10px] text-white/75">Kurye ve Teslimat Hizmetleri</div>
                     </div>
                   </div>
                   <button
                     onClick={() => setDrawerOpen(false)}
-                    className="rounded-lg p-1 text-blue-200 hover:bg-white/10"
+                    className="rounded-lg p-1 text-white/75 hover:bg-white/10"
                   >
                     <X className="h-5 w-5" />
                   </button>
+                </div>
+                <div className="space-y-0.5 text-sm">
+                  <div>
+                    <span className="font-bold">İsim: </span>
+                    <span className="font-normal">{courier.name}</span>
+                  </div>
+                  <div>
+                    <span className="font-bold">Telefon: </span>
+                    <span className="font-normal">{courier.phone}</span>
+                  </div>
                 </div>
 
                 {/* STATUS BUTTON + Zz BREAK + SPEED/GPS */}

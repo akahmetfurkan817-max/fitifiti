@@ -1,16 +1,16 @@
 {
-  "name": "Fıtı Fıtı Kurye",
-  "short_name": "Fıtı Fıtı",
-  "description": "Fıtı Fıtı Kurye — Mobil Öncelikli Kurye ve Teslimat Yönetim Sistemi",
+  "name": "Geliyaa Kurye",
+  "short_name": "Geliyaa",
+  "description": "Geliyaa Kurye — Kurye ve Teslimat Hizmetleri Mobil Operasyon Sistemi",
   "start_url": "/kurye",
   "display": "standalone",
-  "background_color": "#0D47A1",
-  "theme_color": "#0D47A1",
+  "background_color": "#1B3B2B",
+  "theme_color": "#1B3B2B",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/geliyaa-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
     }
   ]
 }
