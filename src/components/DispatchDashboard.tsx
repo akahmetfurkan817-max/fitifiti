@@ -142,6 +142,39 @@ export default function DispatchDashboard() {
     return () => clearInterval(interval);
   }, [fetchState, adminAuthed]);
 
+  // Safe Read-Only Auto-Sync with HesapKurye every 20s (never modifies live HesapKurye panel)
+  useEffect(() => {
+    if (!adminAuthed) return;
+    let active = true;
+    const syncLiveOrders = async () => {
+      try {
+        const res = await fetch("/api/integrations/hesapkurye", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "sync", days: 1 }),
+        });
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        if (data.ok && data.importedCount > 0) {
+          if (soundEnabled) playNewOrderDing();
+          setDispatchToast(
+            `HesapKurye'den ${data.importedCount} yeni gerçek sipariş düştü!`
+          );
+          setTimeout(() => setDispatchToast(""), 4500);
+          fetchState();
+        }
+      } catch {
+        // ignore background sync network errors
+      }
+    };
+    syncLiveOrders();
+    const syncTimer = setInterval(syncLiveOrders, 20000);
+    return () => {
+      active = false;
+      clearInterval(syncTimer);
+    };
+  }, [adminAuthed, soundEnabled, fetchState]);
+
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");

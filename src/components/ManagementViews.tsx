@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   Copy,
@@ -477,6 +477,25 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
     checkedAt?: string;
   } | null>(null);
 
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/integrations/hesapkurye", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (mounted && data && typeof data.ok === "boolean") {
+          setHkStatus({
+            ok: data.ok,
+            restaurantLabel: data.restaurantLabel,
+            error: data.error,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const getCustomCfgPayload = () => {
     const custom = items.find((i) => i.id === "CUSTOM_API");
     return {
@@ -677,7 +696,7 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
                 </span>
               </div>
               <p className="text-xs text-emerald-100/80 mt-0.5">
-                Yemeksepeti, Getir Yemek, Trendyol Yemek ve Migros Yemek siparişleri HesapKurye API (api.hesapkurye.com) üzerinden Geliyaa Kurye paneline bağlanır.
+                Salt Okunur Güvenli Mod aktif: Yemeksepeti, Getir, Trendyol ve Migros siparişleri her 20 saniyede bir otomatik çekilir; mevcut canlı HesapKurye sisteminize hiçbir değişiklik yapılmaz.
               </p>
             </div>
           </div>
