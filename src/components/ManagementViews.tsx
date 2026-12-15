@@ -477,13 +477,23 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
     checkedAt?: string;
   } | null>(null);
 
+  const getCustomCfgPayload = () => {
+    const custom = items.find((i) => i.id === "CUSTOM_API");
+    return {
+      apiUrl: custom?.apiUrl || "https://api.hesapkurye.com",
+      apiKey: custom?.apiKey?.trim() || "",
+      apiSecret: custom?.apiSecret?.trim() || "",
+      restaurantId: custom?.vendorId?.trim() || "",
+    };
+  };
+
   const testHesapKurye = async () => {
     setHkLoading("test");
     try {
       const res = await fetch("/api/integrations/hesapkurye", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "test" }),
+        body: JSON.stringify({ action: "test", ...getCustomCfgPayload() }),
       });
       const data = await res.json();
       setHkStatus(data);
@@ -491,10 +501,13 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
         setSavedMsg(
           `HesapKurye canlı bağlantı başarılı! (${data.restaurantLabel || "Bağlı"} • ${data.paymentMethodsCount || 0} ödeme yöntemi)`
         );
+        onRefresh();
       } else {
         setSavedMsg(`HesapKurye bağlantı hatası: ${data.error || "Bilinmeyen hata"}`);
       }
-      setTimeout(() => setSavedMsg(""), 5000);
+      setTimeout(() => setSavedMsg(""), 6000);
+    } catch (err) {
+      setSavedMsg(`Bağlantı testi başarısız: ${String(err)}`);
     } finally {
       setHkLoading(null);
     }
@@ -506,7 +519,7 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       const res = await fetch("/api/integrations/hesapkurye", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "sync", days: 1 }),
+        body: JSON.stringify({ action: "sync", days: 1, ...getCustomCfgPayload() }),
       });
       const data = await res.json();
       if (data.ok) {
@@ -519,7 +532,9 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       } else {
         setSavedMsg(`Senkronizasyon hatası: ${data.error || "Bilinmeyen hata"}`);
       }
-      setTimeout(() => setSavedMsg(""), 5000);
+      setTimeout(() => setSavedMsg(""), 6000);
+    } catch (err) {
+      setSavedMsg(`Senkronizasyon başarısız: ${String(err)}`);
     } finally {
       setHkLoading(null);
     }
@@ -632,7 +647,13 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       </div>
 
       {savedMsg && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+        <div
+          className={`rounded-lg border px-4 py-2.5 text-xs font-semibold ${
+            savedMsg.includes("hata") || savedMsg.includes("başarısız")
+              ? "bg-red-50 border-red-200 text-red-800"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
           {savedMsg}
         </div>
       )}

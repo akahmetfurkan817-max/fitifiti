@@ -44,14 +44,43 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "test");
     const state = await getState();
-    const cfg = resolveHesapKuryeConfig(state.integrations);
+    const baseCfg = resolveHesapKuryeConfig(state.integrations);
+    const cfg = {
+      ...baseCfg,
+      apiUrl: (body.apiUrl || baseCfg.apiUrl || "https://api.hesapkurye.com").replace(/\/+$/, ""),
+      apiKey: body.apiKey || baseCfg.apiKey,
+      apiSecret: body.apiSecret || baseCfg.apiSecret,
+      restaurantId: body.restaurantId || body.vendorId || baseCfg.restaurantId,
+      modposProjectId: Number(body.modposProjectId || baseCfg.modposProjectId || 3),
+      modposRestaurantId: Number(body.modposRestaurantId || baseCfg.modposRestaurantId || 2314),
+      modposToken: body.modposToken || baseCfg.modposToken,
+    };
 
     if (action === "test") {
       const [cred, paymentRes, modposRes] = await Promise.all([
         checkHesapKuryeCredentials(cfg),
-        fetchHesapKuryePaymentMethods(cfg),
+        cfg.apiKey && cfg.apiSecret && cfg.restaurantId
+          ? fetchHesapKuryePaymentMethods(cfg)
+          : Promise.resolve({ ok: false, methods: [] }),
         fetchModposPackages(cfg, 1),
       ]);
+
+      // If credentials were sent from the UI and succeeded, auto-save them to CUSTOM_API
+      if (cred.ok && (body.apiKey || body.apiSecret || body.restaurantId || body.vendorId)) {
+        const updated = state.integrations.map((item) =>
+          item.id === "CUSTOM_API"
+            ? {
+                ...item,
+                apiUrl: cfg.apiUrl,
+                apiKey: cfg.apiKey,
+                apiSecret: cfg.apiSecret,
+                vendorId: cfg.restaurantId,
+                enabled: true,
+              }
+            : item
+        );
+        await updateIntegrations(updated);
+      }
 
       return NextResponse.json({
         ok: cred.ok,
