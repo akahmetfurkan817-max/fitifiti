@@ -466,7 +466,7 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [hkLoading, setHkLoading] = useState<"test" | "sync" | null>(null);
+  const [hkLoading, setHkLoading] = useState<"test" | "sync" | "sync30" | "branches" | null>(null);
   const [hkStatus, setHkStatus] = useState<{
     ok: boolean;
     restaurantLabel?: string | null;
@@ -532,20 +532,20 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
     }
   };
 
-  const syncHesapKurye = async () => {
-    setHkLoading("sync");
+  const syncHesapKurye = async (days = 1) => {
+    setHkLoading(days > 1 ? "sync30" : "sync");
     try {
       const res = await fetch("/api/integrations/hesapkurye", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "sync", days: 1, ...getCustomCfgPayload() }),
+        body: JSON.stringify({ action: "sync", days, ...getCustomCfgPayload() }),
       });
       const data = await res.json();
       if (data.ok) {
         setSavedMsg(
           data.importedCount > 0
-            ? `HesapKurye senkronize edildi: ${data.importedCount} yeni sipariş Geliyaa Kurye havuzuna aktarıldı!`
-            : `HesapKurye senkronize edildi (${data.fetchedCount || 0} paket kontrol edildi, yeni bekleyen sipariş yok).`
+            ? `HesapKurye senkronize edildi (${days} gün): ${data.importedCount} yeni gerçek sipariş Geliyaa Kurye havuzuna aktarıldı!`
+            : `HesapKurye (${days} gün) kontrol edildi: ${data.fetchedCount || 0} paket bulundu, yeni bekleyen sipariş yok.`
         );
         onRefresh();
       } else {
@@ -554,6 +554,31 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       setTimeout(() => setSavedMsg(""), 6000);
     } catch (err) {
       setSavedMsg(`Senkronizasyon başarısız: ${String(err)}`);
+    } finally {
+      setHkLoading(null);
+    }
+  };
+
+  const syncUnyeBranches = async () => {
+    setHkLoading("branches");
+    try {
+      const res = await fetch("/api/integrations/hesapkurye", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync_branches", ...getCustomCfgPayload() }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setSavedMsg(
+          `HesapKurye'den ${data.foundCount} gerçek Ünye şubesi tarandı, ${data.addedCount} yeni şube eklendi!`
+        );
+        onRefresh();
+      } else {
+        setSavedMsg(`Şube senkronizasyon hatası: ${data.error || "Bilinmeyen hata"}`);
+      }
+      setTimeout(() => setSavedMsg(""), 6000);
+    } catch (err) {
+      setSavedMsg(`Şube çekme başarısız: ${String(err)}`);
     } finally {
       setHkLoading(null);
     }
@@ -712,12 +737,30 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
             </button>
             <button
               type="button"
-              onClick={syncHesapKurye}
+              onClick={() => syncHesapKurye(1)}
               disabled={hkLoading !== null}
-              className="flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-60 transition"
+              className="flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 px-3 py-2 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-60 transition"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${hkLoading === "sync" ? "animate-spin" : ""}`} />
-              {hkLoading === "sync" ? "Çekiliyor..." : "Siparişleri Şimdi Çek"}
+              {hkLoading === "sync" ? "Çekiliyor..." : "Canlı Siparişleri Çek"}
+            </button>
+            <button
+              type="button"
+              onClick={() => syncHesapKurye(30)}
+              disabled={hkLoading !== null}
+              className="flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 px-3 py-2 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-60 transition"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${hkLoading === "sync30" ? "animate-spin" : ""}`} />
+              {hkLoading === "sync30" ? "Taranıyor..." : "Geçmiş Dahil (30 Gün)"}
+            </button>
+            <button
+              type="button"
+              onClick={syncUnyeBranches}
+              disabled={hkLoading !== null}
+              className="flex items-center gap-1.5 rounded-lg bg-emerald-500/25 border border-emerald-300/40 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/35 disabled:opacity-60 transition"
+            >
+              <Store className="h-3.5 w-3.5" />
+              {hkLoading === "branches" ? "Şubeler Çekiliyor..." : "Ünye Şubelerini Çek"}
             </button>
           </div>
         </div>

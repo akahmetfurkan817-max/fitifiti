@@ -360,12 +360,19 @@ export default function DispatchDashboard() {
             >
               <Lock className="h-4 w-4" /> Panele Giriş Yap
             </button>
-            <div className="text-center pt-1">
+            <div className="flex items-center justify-center gap-4 pt-1">
               <Link
                 href="/kurye"
                 className="text-xs font-bold text-[#D97706] hover:underline"
               >
-                Kurye Mobil Girişine Git →
+                Kurye Mobil Girişi →
+              </Link>
+              <span className="text-slate-300">•</span>
+              <Link
+                href="/dukkan"
+                className="text-xs font-bold text-[#1B3B2B] hover:underline"
+              >
+                Dükkan Paneli →
               </Link>
             </div>
           </form>

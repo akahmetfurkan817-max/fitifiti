@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const role = body.role as "admin" | "courier";
+    const role = body.role as "admin" | "courier" | "branch";
 
     if (role === "admin") {
       const expectedUser = (process.env.ADMIN_USERNAME || "admin").trim().toLowerCase();
@@ -51,6 +51,36 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({ ok: true, role: "courier", courier });
+    }
+
+    if (role === "branch") {
+      const identifier = String(body.identifier || "").trim().toLowerCase().replace(/\s+/g, "");
+      const password = String(body.password || "").trim();
+      const state = await getState();
+
+      const branch = state.branches.find((b) => {
+        const uname = (b.username || "").trim().toLowerCase();
+        const phone = (b.phone || "").replace(/\s+/g, "").toLowerCase();
+        const name = (b.name || "").trim().toLowerCase().replace(/\s+/g, "");
+        return identifier === uname || identifier === phone || identifier === name || identifier === b.id.toLowerCase();
+      });
+
+      if (!branch) {
+        return NextResponse.json(
+          { ok: false, error: "Dükkan bulunamadı. Dükkan adı, kullanıcı adı veya telefon numarasını kontrol edin." },
+          { status: 401 }
+        );
+      }
+
+      const validPass = branch.password || "123456";
+      if (password !== validPass) {
+        return NextResponse.json(
+          { ok: false, error: "Dükkan şifresi hatalı." },
+          { status: 401 }
+        );
+      }
+
+      return NextResponse.json({ ok: true, role: "branch", branch });
     }
 
     return NextResponse.json({ ok: false, error: "Geçersiz giriş tipi." }, { status: 400 });

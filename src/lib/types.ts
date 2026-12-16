@@ -41,6 +41,8 @@ export interface Branch {
   id: string;
   name: string;
   brand: string;
+  username?: string;
+  password?: string;
   region: string;
   address: string;
   phone: string;

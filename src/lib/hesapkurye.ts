@@ -199,6 +199,49 @@ export async function fetchModposPackages(cfg: HesapKuryeConfig, days = 1) {
   return { ok: true, status: res.status, packages: filtered };
 }
 
+export interface HesapKuryeRestaurant {
+  ID: number;
+  FullName: string;
+  Email?: string;
+  Phone?: string;
+  Address?: string;
+}
+
+const UNYE_REGEX =
+  /Ünye|Unye|ÜNYE|UNYE|Kaledere|Kaladere|Liseler|Akkuş|Niksar|Çınarlık|Gölevi|Burunucu|52300/i;
+
+export async function fetchUnyeRestaurants(cfg: HesapKuryeConfig) {
+  const url = `${cfg.apiUrl}/Modpos/GetRestaurants?projectID=${encodeURIComponent(cfg.modposProjectId)}`;
+  const headers: Record<string, string> = {};
+  if (cfg.modposToken) {
+    headers["Authorization"] = `Bearer ${cfg.modposToken}`;
+    headers["Token"] = cfg.modposToken;
+  }
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    return { ok: false, status: res.status, restaurants: [] as HesapKuryeRestaurant[] };
+  }
+
+  const data = (await res.json()) as HesapKuryeRestaurant[];
+  const list = Array.isArray(data) ? data : [];
+
+  const unye = list.filter((r) => {
+    const addr = r.Address || "";
+    const name = r.FullName || "";
+    const phone = r.Phone || "";
+    if (/Akdeniz|Erzincan|Bursa|Malatya|Edirne|Trabzon|Gemlik/i.test(addr)) return false;
+    return UNYE_REGEX.test(addr) || UNYE_REGEX.test(name) || /^0?452/.test(phone);
+  });
+
+  return { ok: true, status: res.status, restaurants: unye };
+}
+
 export async function fetchOutSourcePackage(
   cfg: HesapKuryeConfig,
   remoteOrderNumber: string

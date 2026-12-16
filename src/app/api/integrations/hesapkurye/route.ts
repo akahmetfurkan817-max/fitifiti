@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createOrder, getState, updateIntegrations } from "@/lib/store";
+import { createBranch, createOrder, getState, updateIntegrations } from "@/lib/store";
 import {
   checkHesapKuryeCredentials,
   fetchHesapKuryePaymentMethods,
   fetchModposPackages,
   fetchOutSourcePackage,
+  fetchUnyeRestaurants,
   mapHesapKuryePayment,
   mapHesapKuryePlatform,
   resolveHesapKuryeConfig,
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "sync") {
-      const days = Math.max(1, Math.min(14, Number(body.days || 1)));
+      const days = Math.max(1, Math.min(90, Number(body.days || 1)));
       const modposRes = await fetchModposPackages(cfg, days);
       const packages: Record<string, unknown>[] = [...modposRes.packages];
 
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
       }
 
       const existingExternalIds = new Set(state.orders.map((o) => o.externalId));
-      const defaultBranchId = state.branches[0]?.id || "br_komagene_1";
+      const defaultBranchId = state.branches[0]?.id || "hk_2314";
       let importedCount = 0;
 
       for (const pkg of packages) {
@@ -167,6 +168,51 @@ export async function POST(req: NextRequest) {
         fetchedCount: packages.length,
         importedCount,
         syncedAt: nowIso,
+      });
+    }
+
+    if (action === "sync_branches") {
+      const res = await fetchUnyeRestaurants(cfg);
+      if (!res.ok) {
+        return NextResponse.json(
+          { ok: false, error: `HesapKurye şubeleri alınamadı (HTTP ${res.status})` },
+          { status: 502 }
+        );
+      }
+
+      const existingNames = new Set(
+        state.branches.map((b) => b.name.trim().toLowerCase())
+      );
+      let addedCount = 0;
+
+      for (const r of res.restaurants) {
+        const name = (r.FullName || "").trim();
+        if (!name || existingNames.has(name.toLowerCase())) continue;
+        const addr = (r.Address || "Ünye, Ordu").trim();
+        const isLiseler = /liseler|akkuş|niksar/i.test(addr);
+        const isGolevi = /gölevi|golevi/i.test(addr);
+        const isCinarlik = /çınarlık|cinarlik/i.test(addr);
+        const lat = isGolevi ? 41.1375 : isCinarlik ? 41.1185 : isLiseler ? 41.1235 : 41.1286;
+        const lng = isGolevi ? 37.265 : isCinarlik ? 37.272 : isLiseler ? 37.2765 : 37.2839;
+
+        await createBranch({
+          name,
+          brand: name,
+          region: isGolevi || isCinarlik ? "ÜNYE 2" : "ÜNYE 1",
+          address: addr,
+          phone: (r.Phone || "-").trim(),
+          lat: Number((lat + (Math.random() - 0.5) * 0.004).toFixed(4)),
+          lng: Number((lng + (Math.random() - 0.5) * 0.004).toFixed(4)),
+          feePerDelivery: 45,
+        });
+        existingNames.add(name.toLowerCase());
+        addedCount++;
+      }
+
+      return NextResponse.json({
+        ok: true,
+        foundCount: res.restaurants.length,
+        addedCount,
       });
     }
 
