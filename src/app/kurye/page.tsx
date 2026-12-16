@@ -562,11 +562,11 @@ export default function GeliyaaCourierApp() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-200 flex justify-center">
+    <div className="min-h-[100dvh] bg-slate-200 flex justify-center">
       {/* Mobile-First PWA Frame */}
       <div
         style={{ backgroundColor: theme.pageBg }}
-        className="relative flex h-screen w-full max-w-md flex-col overflow-hidden shadow-2xl transition-colors duration-300"
+        className="relative flex h-[100dvh] w-full max-w-md flex-col overflow-hidden shadow-2xl transition-colors duration-300"
       >
         {/* TOP THEMED APP BAR */}
         <header

@@ -89,6 +89,7 @@ export default function DispatchDashboard() {
   const [authError, setAuthError] = useState("");
   const [state, setState] = useState<DatabaseState | null>(null);
   const [section, setSection] = useState<NavSection>("dispatch");
+  const [mobileDispatchTab, setMobileDispatchTab] = useState<"ORDERS" | "MAP" | "COURIERS">("ORDERS");
   const [orderTab, setOrderTab] = useState<OrderTab>("PENDING");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -424,21 +425,21 @@ export default function DispatchDashboard() {
     : [];
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#f4f7f4]">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#f4f7f4]">
       {/* TOP BAR */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/90 bg-white px-3 py-2 shadow-sm z-20">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/90 bg-white px-2.5 sm:px-3 py-2 shadow-sm z-20">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <img
               src="/geliyaa-logo.jpg"
               alt="Geliyaa Kurye"
-              className="h-10 w-10 rounded-full object-cover shadow-sm ring-2 ring-[#1B3B2B]/20 bg-white"
+              className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-full object-cover shadow-sm ring-2 ring-[#1B3B2B]/20 bg-white"
             />
-            <div className="leading-tight">
-              <div className="font-extrabold text-brand-navy text-sm tracking-tight">
+            <div className="leading-tight truncate">
+              <div className="font-extrabold text-brand-navy text-xs sm:text-sm tracking-tight truncate">
                 GELİYAA KURYE
               </div>
-              <div className="text-[10px] font-semibold text-emerald-700/80">
+              <div className="hidden sm:block text-[10px] font-semibold text-emerald-700/80">
                 Kurye ve Teslimat Hizmetleri • Canlı Operasyon
               </div>
             </div>
@@ -446,16 +447,20 @@ export default function DispatchDashboard() {
 
           <button
             onClick={handleSimulateOrder}
-            className="ml-2 flex items-center gap-1.5 rounded-lg bg-brand-orange/10 border border-brand-orange/30 px-3 py-1.5 text-xs font-bold text-brand-orangeHover hover:bg-brand-orange hover:text-white transition"
+            title="Test Siparişi Düşür"
+            className="flex items-center gap-1 rounded-lg bg-brand-orange/10 border border-brand-orange/30 px-2 sm:px-3 py-1.5 text-xs font-bold text-brand-orangeHover hover:bg-brand-orange hover:text-white transition shrink-0"
           >
-            <Zap className="h-3.5 w-3.5" /> Test Siparişi Düşür
+            <Zap className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Test Siparişi Düşür</span>
           </button>
 
           <button
             onClick={() => setShowManualModal(true)}
-            className="hidden sm:flex items-center gap-1 rounded-lg bg-brand-navy px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-navyDark transition"
+            title="Manuel Sipariş"
+            className="flex items-center gap-1 rounded-lg bg-brand-navy px-2 sm:px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-navyDark transition shrink-0"
           >
-            <Plus className="h-3.5 w-3.5" /> Manuel Sipariş
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Manuel Sipariş</span>
           </button>
 
           {/* 3-MODE DISPATCH SWITCHER */}
@@ -482,11 +487,12 @@ export default function DispatchDashboard() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <Link
             href="/kurye"
             target="_blank"
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            title="Kurye Ekranı (PWA)"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 sm:px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
           >
             <Smartphone className="h-3.5 w-3.5 text-brand-orange" />
             <span className="hidden md:inline">Kurye Ekranı (PWA)</span>
@@ -508,7 +514,7 @@ export default function DispatchDashboard() {
           <button
             onClick={handleAddJetons}
             title="Tıklayarak +100 Jeton ekle"
-            className="flex items-center overflow-hidden rounded-md border border-slate-300 shadow-xs text-xs font-extrabold"
+            className="hidden sm:flex items-center overflow-hidden rounded-md border border-slate-300 shadow-xs text-xs font-extrabold"
           >
             <span className="bg-white px-2.5 py-1 text-slate-700">JETON</span>
             <span className="bg-green-600 px-2.5 py-1 text-white">
@@ -533,8 +539,8 @@ export default function DispatchDashboard() {
         </div>
       )}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* LEFT NAVY SIDEBAR */}
-        <aside className="flex w-14 shrink-0 flex-col items-center justify-between bg-brand-navy py-3 text-white shadow-md z-10">
+        {/* LEFT SIDEBAR (DESKTOP) */}
+        <aside className="hidden md:flex w-14 shrink-0 flex-col items-center justify-between bg-brand-navy py-3 text-white shadow-md z-10">
           <div className="flex flex-col items-center gap-2 w-full">
             {(
               [
@@ -591,11 +597,43 @@ export default function DispatchDashboard() {
           )}
 
           {section === "dispatch" && (
-            <div className="flex h-full flex-col gap-2.5 p-2.5 overflow-hidden">
+            <div className="flex h-full flex-col gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-hidden">
+              {/* MOBILE SUB-TABS (Siparişler / Canlı Harita / Kuryeler) */}
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-white p-1 border border-slate-200 shadow-xs lg:hidden shrink-0">
+                {(
+                  [
+                    { id: "ORDERS", label: `Siparişler (${pendingCount + activeCount})` },
+                    { id: "MAP", label: "Canlı Harita" },
+                    { id: "COURIERS", label: `Kuryeler (${availableCouriers.length})` },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setMobileDispatchTab(t.id)}
+                    className={`rounded-lg py-2 text-[11px] font-extrabold transition ${
+                      mobileDispatchTab === t.id
+                        ? "bg-brand-navy text-white shadow-xs"
+                        : "text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
               {/* TOP HALF: COURIER PANEL + LIVE MAP */}
-              <div className="flex flex-1 min-h-[260px] gap-2.5 overflow-hidden">
+              <div
+                className={`${
+                  mobileDispatchTab === "ORDERS" ? "hidden lg:flex" : "flex"
+                } flex-1 min-h-[260px] gap-2.5 overflow-hidden`}
+              >
                 {/* LEFT COURIER ACCORDION */}
-                <div className="w-60 shrink-0 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
+                <div
+                  className={`${
+                    mobileDispatchTab === "COURIERS" ? "flex w-full" : "hidden lg:flex lg:w-60"
+                  } shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5`}
+                >
                   {(
                     [
                       {
@@ -660,9 +698,10 @@ export default function DispatchDashboard() {
                               list.map((c) => (
                                 <button
                                   key={c.id}
-                                  onClick={() =>
-                                    setFocusTarget({ lat: c.lat, lng: c.lng, id: c.id })
-                                  }
+                                  onClick={() => {
+                                    setFocusTarget({ lat: c.lat, lng: c.lng, id: c.id });
+                                    setMobileDispatchTab("MAP");
+                                  }}
                                   className="flex w-full items-center justify-between px-2.5 py-2 text-left hover:bg-blue-50/60 transition"
                                 >
                                   <div className="min-w-0">
@@ -697,7 +736,11 @@ export default function DispatchDashboard() {
                 </div>
 
                 {/* RIGHT MAP + ACTION STRIP */}
-                <div className="flex flex-1 flex-col gap-2 min-w-0">
+                <div
+                  className={`${
+                    mobileDispatchTab === "MAP" ? "flex" : "hidden lg:flex"
+                  } flex-1 flex-col gap-2 min-w-0`}
+                >
                   <div className="flex-1 min-h-0">
                     <LiveMap
                       couriers={state.couriers}
@@ -803,7 +846,13 @@ export default function DispatchDashboard() {
               </div>
 
               {/* BOTTOM HALF: ORDER TABS & TABLE */}
-              <div className="flex h-[270px] shrink-0 flex-col rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div
+                className={`${
+                  mobileDispatchTab === "ORDERS"
+                    ? "flex flex-1 min-h-0"
+                    : "hidden lg:flex lg:h-[270px] lg:shrink-0"
+                } flex-col rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden`}
+              >
                 {/* TABS */}
                 <div className="grid grid-cols-3 border-b border-slate-200 text-xs font-bold">
                   <button
@@ -998,6 +1047,35 @@ export default function DispatchDashboard() {
           )}
         </main>
       </div>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <nav className="md:hidden shrink-0 grid grid-cols-5 border-t border-white/10 bg-brand-navy text-white z-20">
+        {(
+          [
+            { id: "dispatch", icon: MapIcon, label: "Canlı" },
+            { id: "couriers", icon: Truck, label: "Kuryeler" },
+            { id: "branches", icon: Store, label: "Şubeler" },
+            { id: "reports", icon: BarChart3, label: "Rapor" },
+            { id: "integrations", icon: Settings, label: "API" },
+          ] as const
+        ).map((nav) => {
+          const Icon = nav.icon;
+          const active = section === nav.id;
+          return (
+            <button
+              key={nav.id}
+              type="button"
+              onClick={() => setSection(nav.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${
+                active ? "bg-brand-orange text-white" : "text-emerald-100/80"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{nav.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* MANUAL ORDER MODAL */}
       {showManualModal && (
