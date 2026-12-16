@@ -184,7 +184,7 @@ export default function DispatchDashboard() {
         if (data.ok && data.importedCount > 0) {
           if (soundEnabled) playNewOrderDing();
           setDispatchToast(
-            `HesapKurye'den ${data.importedCount} yeni gerçek sipariş düştü!`
+            `Yemek Pos'tan ${data.importedCount} yeni gerçek sipariş düştü!`
           );
           setTimeout(() => setDispatchToast(""), 5000);
           fetchState();

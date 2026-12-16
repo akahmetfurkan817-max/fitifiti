@@ -518,11 +518,11 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       setHkStatus(data);
       if (data.ok) {
         setSavedMsg(
-          `HesapKurye canlı bağlantı başarılı! (${data.restaurantLabel || "Bağlı"} • ${data.paymentMethodsCount || 0} ödeme yöntemi)`
+          `Yemek Pos canlı bağlantı başarılı! (${data.restaurantLabel || "Bağlı"} • ${data.paymentMethodsCount || 0} ödeme yöntemi)`
         );
         onRefresh();
       } else {
-        setSavedMsg(`HesapKurye bağlantı hatası: ${data.error || "Bilinmeyen hata"}`);
+        setSavedMsg(`Yemek Pos bağlantı hatası: ${data.error || "Bilinmeyen hata"}`);
       }
       setTimeout(() => setSavedMsg(""), 6000);
     } catch (err) {
@@ -544,8 +544,8 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       if (data.ok) {
         setSavedMsg(
           data.importedCount > 0
-            ? `HesapKurye senkronize edildi (${days} gün): ${data.importedCount} yeni gerçek sipariş Geliyaa Kurye havuzuna aktarıldı!`
-            : `HesapKurye (${days} gün) kontrol edildi: ${data.fetchedCount || 0} paket bulundu, yeni bekleyen sipariş yok.`
+            ? `Yemek Pos senkronize edildi (${days} gün): ${data.importedCount} yeni gerçek sipariş Geliyaa Kurye havuzuna aktarıldı!`
+            : `Yemek Pos (${days} gün) kontrol edildi: ${data.fetchedCount || 0} paket bulundu, yeni bekleyen sipariş yok.`
         );
         onRefresh();
       } else {
@@ -570,7 +570,7 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       const data = await res.json();
       if (data.ok) {
         setSavedMsg(
-          `HesapKurye'den ${data.foundCount} gerçek Ünye şubesi tarandı, ${data.addedCount} yeni şube eklendi!`
+          `Yemek Pos'tan ${data.foundCount} gerçek Ünye şubesi tarandı, ${data.addedCount} yeni şube eklendi!`
         );
         onRefresh();
       } else {
@@ -617,7 +617,7 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
   const webhookPathFor = (id: string) => {
     const slug =
       id === "CUSTOM_API"
-        ? "hesapkurye"
+        ? "yemekpos"
         : id.toLowerCase();
     return `${origin}/api/webhooks/${slug}`;
   };
@@ -645,7 +645,7 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
   };
 
   const sendWebhookTest = async (id: string) => {
-    const slug = id === "CUSTOM_API" ? "hesapkurye" : id.toLowerCase();
+    const slug = id === "CUSTOM_API" ? "yemekpos" : id.toLowerCase();
     await fetch(`/api/webhooks/${slug}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -675,10 +675,10 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <Webhook className="h-5 w-5 text-[#1B3B2B]" /> HesapKurye & Platform Entegrasyonları
+            <Webhook className="h-5 w-5 text-[#1B3B2B]" /> Yemek Pos & Platform Entegrasyonları
           </h2>
           <p className="text-xs text-slate-500">
-            HesapKurye / Yemek Pos / Dış Kaynak / Mod Pos bağlantısını yönetin; Trendyol, Yemeksepeti, Getir ve Migros siparişlerini tek havuzda toplayın.
+            Yemek Pos / Birleşik POS bağlantısını yönetin; Trendyol, Yemeksepeti, Getir ve Migros siparişlerini tek havuzda toplayın.
           </p>
         </div>
         <button
@@ -714,14 +714,14 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-extrabold tracking-tight">
-                  HesapKurye Canlı POS Köprüsü (Yemek Pos • Dış Kaynak • Mod Pos)
+                  Yemek Pos Canlı POS Köprüsü (Birleşik POS • Mod Pos)
                 </h3>
                 <span className="rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
                   {hkStatus?.ok ? `Bağlı: ${hkStatus.restaurantLabel}` : "Anahtarlar Tanımlı (.env)"}
                 </span>
               </div>
               <p className="text-xs text-emerald-100/80 mt-0.5">
-                Salt Okunur Güvenli Mod aktif: Yemeksepeti, Getir, Trendyol ve Migros siparişleri her 20 saniyede bir otomatik çekilir; mevcut canlı HesapKurye sisteminize hiçbir değişiklik yapılmaz.
+                Salt Okunur Güvenli Mod aktif: Yemeksepeti, Getir, Trendyol ve Migros siparişleri her 15 saniyede bir otomatik çekilir; mevcut canlı POS sisteminize hiçbir değişiklik yapılmaz.
               </p>
             </div>
           </div>
@@ -767,8 +767,8 @@ export function IntegrationsView({ state, onRefresh }: ManagementProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
-            <div className="text-[10px] text-emerald-200/80 font-semibold">API Sunucusu</div>
-            <div className="font-mono font-bold text-white truncate">https://api.hesapkurye.com</div>
+            <div className="text-[10px] text-emerald-200/80 font-semibold">POS Bağlantı Noktası</div>
+            <div className="font-mono font-bold text-white truncate">Yemek Pos API (Aktif)</div>
           </div>
           <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
             <div className="text-[10px] text-emerald-200/80 font-semibold">Mod Pos / Proje</div>

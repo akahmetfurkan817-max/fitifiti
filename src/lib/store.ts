@@ -302,7 +302,7 @@ function createSeedData(): DatabaseState {
   const integrations: IntegrationConfig[] = [
     {
       id: "CUSTOM_API",
-      name: "HesapKurye / Birleşik POS (Yemek Pos • Dış Kaynak)",
+      name: "Yemek Pos / Birleşik POS Entegrasyonu",
       enabled: true,
       mode: "POLLING",
       apiUrl: "https://api.hesapkurye.com",

@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Geliyaa Kurye — Kurye ve Teslimat Hizmetleri",
   description:
-    "Geliyaa Kurye mobil öncelikli kurye uygulaması, HesapKurye / POS entegrasyonu ve canlı operasyon paneli.",
+    "Geliyaa Kurye mobil öncelikli kurye uygulaması, Yemek Pos entegrasyonu ve canlı operasyon paneli.",
   manifest: "/manifest.json",
   icons: {
     icon: "/geliyaa-logo.jpg",
