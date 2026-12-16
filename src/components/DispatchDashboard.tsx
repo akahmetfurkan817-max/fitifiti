@@ -117,10 +117,26 @@ export default function DispatchDashboard() {
       const pendingCount = data.orders.filter((o) => o.status === "PENDING").length;
       if (
         prevPendingCountRef.current !== null &&
-        pendingCount > prevPendingCountRef.current &&
-        soundEnabled
+        pendingCount > prevPendingCountRef.current
       ) {
-        playNewOrderDing();
+        const diff = pendingCount - prevPendingCountRef.current;
+        if (soundEnabled) playNewOrderDing();
+        setDispatchToast(`Yeni ${diff} sipariş Geliyaa Kurye ekranına düştü!`);
+        setTimeout(() => setDispatchToast(""), 5000);
+        if (
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          try {
+            new Notification("Geliyaa Kurye — Yeni Sipariş!", {
+              body: `${diff} yeni paket teslimat bekliyor.`,
+              icon: "/geliyaa-logo.jpg",
+            });
+          } catch {
+            // ignore notification errors
+          }
+        }
       }
       prevPendingCountRef.current = pendingCount;
       setState(data);
@@ -143,16 +159,25 @@ export default function DispatchDashboard() {
     return () => clearInterval(interval);
   }, [fetchState, adminAuthed]);
 
-  // Safe Read-Only Auto-Sync with HesapKurye every 20s (never modifies live HesapKurye panel)
+  // Safe Read-Only Auto-Sync with HesapKurye:
+  // - On first open: pulls last 3 days (catches up orders from when PC was off)
+  // - While open: polls every 15s for new live orders
   useEffect(() => {
     if (!adminAuthed) return;
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "default"
+    ) {
+      Notification.requestPermission().catch(() => {});
+    }
     let active = true;
-    const syncLiveOrders = async () => {
+    const syncLiveOrders = async (days: number) => {
       try {
         const res = await fetch("/api/integrations/hesapkurye", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "sync", days: 1 }),
+          body: JSON.stringify({ action: "sync", days }),
         });
         if (!res.ok || !active) return;
         const data = await res.json();
@@ -161,15 +186,17 @@ export default function DispatchDashboard() {
           setDispatchToast(
             `HesapKurye'den ${data.importedCount} yeni gerçek sipariş düştü!`
           );
-          setTimeout(() => setDispatchToast(""), 4500);
+          setTimeout(() => setDispatchToast(""), 5000);
           fetchState();
         }
       } catch {
         // ignore background sync network errors
       }
     };
-    syncLiveOrders();
-    const syncTimer = setInterval(syncLiveOrders, 20000);
+    // Immediate 3-day catch-up when panel opens
+    syncLiveOrders(3);
+    // Live 15-second polling while open
+    const syncTimer = setInterval(() => syncLiveOrders(1), 15000);
     return () => {
       active = false;
       clearInterval(syncTimer);
